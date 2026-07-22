@@ -9,7 +9,12 @@
 export interface CharacterManifestEntry {
   id: string;
   name: string;
-  /** publicからの絶対パス。nullの場合はユーザーアップロード画像（登録済みcanvas）を使う */
+  /**
+   * manifest.json上は"/characters/xxx.png"のようなサイトルート絶対パスで記述されているが、
+   * loadCharacterManifest()がimport.meta.env.BASE_URLを前置した実URLへ変換してから返すため、
+   * このプロパティを直接img.src等に渡す消費側（sprites.ts）は変換後の値を受け取る。
+   * nullの場合はユーザーアップロード画像（登録済みcanvas）を使う。
+   */
   sheet: string | null;
   frameW: number;
   frameH: number;
@@ -33,6 +38,18 @@ export interface CharacterManifestEntry {
   themeColor?: string;
 }
 
+/**
+ * manifest.json内のsheetは"/characters/xxx.png"のようなサイトルート絶対パスで記述されている。
+ * GitHub Pagesのプロジェクトページ配信(/moveing_drawio/配下)では先頭スラッシュのままだと
+ * https://<user>.github.io/characters/xxx.png に解決されて404になるため、ここで一括して
+ * import.meta.env.BASE_URL（vite.config.tsのbaseに連動、末尾スラッシュ込み）を前置する。
+ * loadCharacterImage（sprites.ts）はこの変換後のsheetをそのままimg.srcへ渡すだけの単純な
+ * 経路なので、変換はここ1箇所（読み込み側）に閉じ込めておけば全消費側に効く。
+ */
+function withBaseUrl(path: string): string {
+  return `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`;
+}
+
 export async function loadCharacterManifest(
   // GitHub Pagesのプロジェクトページ配信(/moveing_drawio/配下)でも壊れないよう、
   // vite.config.tsのbaseに連動するimport.meta.env.BASE_URL（末尾スラッシュ込み）を使う。
@@ -46,5 +63,8 @@ export async function loadCharacterManifest(
   if (!Array.isArray(data)) {
     throw new Error('キャラクターmanifestの形式が不正です（配列ではありません）');
   }
-  return data;
+  return data.map((entry) => ({
+    ...entry,
+    sheet: entry.sheet == null ? entry.sheet : withBaseUrl(entry.sheet),
+  }));
 }

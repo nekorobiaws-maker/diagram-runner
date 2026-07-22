@@ -33,7 +33,14 @@
       // ※ 適用方式の実機検証と最終化はM1担当が行う（骨格のみ）。
       window.DIAGRAM_RUNNER_NO_FO = true;
       window.mxLoadResources = false; // 言語リソースの外部fetchを抑止（完全静的化）
-      window.mxLoadStylesheets = true;
+      // viewer.min.js内部の mxClient.link("stylesheet","mxgraph/css/common.css") は
+      // STYLE_PATH/mxBasePathを参照せず常にページ相対の固定文字列で<link>を発行するため、
+      // GitHub Pagesのプロジェクトページ配信(/moveing_drawio/配下)は元よりルート配信でも
+      // 対応するcommon.cssを同梱していないため404になる（コンソールエラーのみで表示に影響なし。
+      // labelはNO_FO=true設定によりforeignObject/HTML要素ではなくSVG<text>で描画するため、
+      // このデフォルトCSSが本来当てるHTML要素向けスタイルは元々使っていない）。
+      // vendorファイル自体は改変できないため、読み込み自体を止めてコンソールを静かにする。
+      window.mxLoadStylesheets = false;
 
       // --- 完全オフライン化: viewer.min.js内蔵の既定URL(viewer.diagrams.net)を
       //     セルフホストの /vendor/ 配下へ向ける（DESIGN §18「外部ネットワークなしで完全動作」）。
