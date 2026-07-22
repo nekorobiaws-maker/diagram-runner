@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>使い方 — Diagram Runner</title>
+    <style>
+      :root {
+        --nav-bg: #232f3e;
+        --accent: #ff9900;
+        --link: #0972d3;
+        --bg: #f2f3f3;
+        --surface: #ffffff;
+        --border: #d5dbdb;
+        --text: #16191f;
+        --text-sub: #545b64;
+        --warning: #8d6605;
+      }
+      html,
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, 'Hiragino Kaku Gothic ProN', 'Segoe UI', sans-serif;
+      }
+      .usage-nav {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        height: 44px;
+        padding: 0 20px;
+        background: var(--nav-bg);
+        color: #fff;
+      }
+      .usage-nav-brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+        font-weight: 700;
+      }
+      .usage-nav-logo {
+        color: var(--accent);
+      }
+      .usage-nav-current {
+        font-size: 13px;
+        color: #d1d5db;
+      }
+      main {
+        max-width: 860px;
+        margin: 0 auto;
+        padding: 32px 20px 64px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 6px;
+      }
+      p.lead {
+        color: var(--text-sub);
+        font-size: 14px;
+        line-height: 1.7;
+      }
+      nav.toc {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        box-shadow: 0 1px 1px rgba(0, 28, 36, 0.15);
+        padding: 16px 20px;
+        margin-top: 24px;
+      }
+      nav.toc h2 {
+        font-size: 13px;
+        margin: 0 0 8px;
+        color: var(--text-sub);
+      }
+      nav.toc ol {
+        margin: 0;
+        padding-left: 20px;
+        font-size: 13px;
+        line-height: 1.9;
+        columns: 2;
+      }
+      nav.toc a {
+        color: var(--link);
+        text-decoration: none;
+      }
+      nav.toc a:hover {
+        text-decoration: underline;
+      }
+      section.card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        box-shadow: 0 1px 1px rgba(0, 28, 36, 0.15);
+        padding: 20px 24px;
+        margin-top: 16px;
+        scroll-margin-top: 16px;
+      }
+      section.card h2 {
+        font-size: 16px;
+        margin: 0 0 10px;
+      }
+      section.card p {
+        font-size: 14px;
+        line-height: 1.9;
+        margin: 0 0 10px;
+      }
+      section.card p:last-child {
+        margin-bottom: 0;
+      }
+      kbd {
+        display: inline-block;
+        border: 1px solid var(--border);
+        border-bottom-width: 2px;
+        border-radius: 4px;
+        background: var(--bg);
+        padding: 1px 6px;
+        font-size: 12px;
+        font-family: inherit;
+      }
+      .warn {
+        color: var(--warning);
+      }
+      .back {
+        display: inline-block;
+        margin-top: 32px;
+        font-size: 13px;
+        color: var(--link);
+        text-decoration: none;
+      }
+      .back:hover {
+        text-decoration: underline;
+      }
+      .sub-links {
+        margin-top: 8px;
+        font-size: 12px;
+        color: var(--text-sub);
+      }
+      .sub-links a {
+        color: var(--link);
+      }
+      figure.shot {
+        margin: 14px 0 0;
+        text-align: center;
+      }
+      figure.shot img {
+        display: inline-block;
+        width: 100%;
+        max-width: 100%;
+        height: auto;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        box-shadow: 0 1px 1px rgba(0, 28, 36, 0.15);
+        background: var(--bg);
+      }
+      /* ヘッダ・ポップオーバー等、切り出したUI部分のみのショットは原寸で中央表示する
+         （860px幅まで無理に引き伸ばさない） */
+      figure.shot.shot-crop img {
+        width: auto;
+      }
+      figure.shot figcaption {
+        margin-top: 6px;
+        font-size: 12px;
+        color: var(--text-sub);
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="usage-nav">
+      <span class="usage-nav-brand"><span class="usage-nav-logo">◧</span> Diagram Runner</span>
+      <span class="usage-nav-current">使い方</span>
+    </div>
+    <main>
+      <h1>使い方</h1>
+      <p class="lead">
+        Diagram Runner は、draw.io（diagrams.net）で描いた構成図の上をキャラクターが走るアニメーションを作り、
+        GIFとして保存するツールです。すべてブラウザの中だけで動き、ファイルが外部に送信されることはありません。
+      </p>
+
+      <nav class="toc" aria-label="目次">
+        <h2>目次</h2>
+        <ol>
+          <li><a href="#section-1">1. はじめに</a></li>
+          <li><a href="#section-2">2. ファイルを開く</a></li>
+          <li><a href="#section-3">3. 再生とシーク</a></li>
+          <li><a href="#section-4">4. ルートを編集する</a></li>
+          <li><a href="#section-5">5. 分岐の見方と編集</a></li>
+          <li><a href="#section-6">6. キャラクター</a></li>
+          <li><a href="#section-7">7. シートとズーム</a></li>
+          <li><a href="#section-8">8. GIF書き出し</a></li>
+          <li><a href="#section-9">9. トラブルシューティング</a></li>
+        </ol>
+      </nav>
+
+      <section class="card" id="section-1">
+        <h2>1. はじめに</h2>
+        <p>
+          基本の流れは「ファイルを開く → 走る様子を見る → 通り道やキャラを調整する → GIFで保存」の4ステップです。
+          読み込んだ直後から自動で再生が始まるので、まずはそのまま眺めてみてください。
+          ヘッダの「1周 X.X秒」チップが、キャラが図を一周する長さの目安です（GIFの尺もこの値が基準になります）。
+        </p>
+        <figure class="shot">
+          <img
+            src="usage-img/overview.png"
+            alt="AWS WAF・ALB・EC2・RDS構成図の上をキャラが走る画面全体。左に構成図、右に経路編集サイドバーが表示されている"
+            loading="lazy"
+          />
+          <figcaption>
+            読み込み直後の画面。WAF→ALB→EC2→RDSの構成図の上をキャラが走り、右のサイドバーで経路を編集できます。
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="card" id="section-2">
+        <h2>2. ファイルを開く</h2>
+        <p>
+          .drawio ファイルを画面へドラッグ&ドロップするか、「ファイルを選択」から開きます
+          （.drawio と .xml に対応。圧縮保存された .drawio もそのまま読めます）。
+          手元にファイルがなければ「サンプルを試す」で、WAF・ALB・EC2・RDSを組み合わせた
+          AWS構成図のサンプルを読み込めます。一般ユーザーからの「正規トラフィック」と
+          悪意のあるユーザーからの「攻撃トラフィック(WAFでブロック)」の2種類の通信が、
+          ALBの分岐を経てEC2 #1・#2からRDSへ流れる様子を確認できます。
+          別のファイルに切り替えるときは、右上の「＋ 新しいファイル」を押してください。
+        </p>
+      </section>
+
+      <section class="card" id="section-3">
+        <h2>3. 再生とシーク</h2>
+        <p>
+          「▶」で再生、「⏸」で一時停止します。シークバーはドラッグで好きな位置まで動かせて、
+          目盛りにマウスを乗せるとその地点の矢印名が出ます。
+          キーボードでは <kbd>←</kbd>/<kbd>→</kbd> で1秒、<kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd> で5秒、
+          <kbd>Home</kbd>/<kbd>End</kbd> で先頭・末尾へ移動します。
+          再生速度（0.5x〜10x）はプレビューを見る速さを変えるだけで、GIFの速さには影響しません。
+          GIFの速さを変えたいときは、サイドバーのレーンごとの「速度:」を使います。
+        </p>
+      </section>
+
+      <section class="card" id="section-4">
+        <h2>4. ルートを編集する</h2>
+        <p>キャラの通り道は3つの入口から編集できます。</p>
+        <p>
+          矢印をクリックすると編集ポップオーバーが開きます。「このエッジを通す」のチェックで通行のオン・オフ、
+          「レーン」で所属レーンの変更、「順番 ◀ N / M ▶」で通る順番を変えられます。
+          「◀ 前のエッジ」「次のエッジ ▶」で同じレーンの隣の矢印へ移れるので、順に確認するときに便利です。
+          「終了アクション」では、その矢印を渡り終えたときの演出を「書き込み・やられる・検索・通信・待機・喜び」の
+          6種から選べます（ノード側の一覧表にも同じ設定欄があります）。分岐元から出る矢印（例えば
+          ALB→EC2 #1の「リクエスト転送」）では、ポップオーバー内に「分岐〈ALB〉」の欄も出て、
+          その枝だけを流す設定にジャンプできます。
+        </p>
+        <figure class="shot shot-crop">
+          <img
+            src="usage-img/edge-popover.png"
+            alt="「リクエスト転送」矢印(ALB→EC2 #1)の編集ポップオーバー。通行チェック・レーン・順番・終了アクション・分岐〈ALB〉の設定欄が表示されている"
+            loading="lazy"
+          />
+          <figcaption>矢印の編集ポップオーバー（ALB→EC2 #1「リクエスト転送」を選択した例）。</figcaption>
+        </figure>
+        <p>
+          ノード（図形）をクリックすると、そのノードに出入りする矢印が「インバウンド」「アウトバウンド」の表で
+          一覧できます。行ごとのチェックで有効/除外を切り替え、「詳細」でその矢印の編集へジャンプします。
+        </p>
+        <figure class="shot shot-crop">
+          <img
+            src="usage-img/node-popover.png"
+            alt="ALBノードのポップオーバー。分岐の流し方(順番に流す/交互に流す/同時に流す/枝ごとに流す)のラジオボタンと、インバウンド・アウトバウンドの矢印一覧が表示されている"
+            loading="lazy"
+          />
+          <figcaption>ALBノードのポップオーバー。分岐の流し方と、出入りする矢印の一覧を確認できます。</figcaption>
+        </figure>
+        <p>
+          まとめて選択したいときは、ヘッダの「⬚ 範囲選択」を押すか <kbd>Shift</kbd>+ドラッグで矢印を囲みます。
+          「＋ 新しいレーンへまとめて追加」か「既存レーンへ」で、囲んだ矢印を一括で振り分けられます。
+        </p>
+        <figure class="shot">
+          <img
+            src="usage-img/multi-select.png"
+            alt="ALB→EC2 #1とALB→EC2 #2の2本の矢印を範囲選択した状態。「2本の矢印を選択中」の操作バーが表示されている"
+            loading="lazy"
+          />
+          <figcaption>
+            ALBから出る2本の矢印（EC2 #1向け・EC2 #2向け）をまとめて選択した状態。操作バーからレーンへ一括振り分けできます。
+          </figcaption>
+        </figure>
+        <p>
+          画面右のサイドバー「経路編集」では、レーンごとにキャラ・速度・同時に走る数（トラフィック）を設定します。
+          矢印の行は ☰ をドラッグして並べ替えられ、行をクリックするとキャンバス上の該当矢印が選択されます。
+          やり直したいときは「リセット」で初期状態（1レーン・全通行可）に戻ります。
+          サイドバーは左端の細いハンドルで畳めて、畳んでいる間は縦書きの「経路編集」タブになります。
+        </p>
+        <figure class="shot shot-crop">
+          <img
+            src="usage-img/sidebar.png"
+            alt="経路編集サイドバー。レーン1が展開され、正規トラフィック・HTTPSリクエスト・リクエスト転送・SQL(読み書き)など7本の矢印が番号付きで並んでいる"
+            loading="lazy"
+          />
+          <figcaption>サイドバー「経路編集」。サンプルの7本の矢印がレーン1に順番どおり並んでいます。</figcaption>
+        </figure>
+      </section>
+
+      <section class="card" id="section-5">
+        <h2>5. 分岐の見方と編集</h2>
+        <p>
+          矢印が複数に分かれるノードには、流し方を示すバッジが付きます。「順」は順番に、
+          「交」は周回ごとに交互に、「同」は同時に流れる印で、「→ラベル名」は特定の枝だけを流している状態です。
+          バッジに「!」が付いて<span class="warn">黄色</span>いときは、その設定が今は効いていません
+          （枝が同じレーンに2本以上ないため）。
+          サンプル図では、ALBがEC2 #1・EC2 #2の2本に分かれる唯一の分岐点で、既定では「順」
+          （順番に流す）バッジが付いています。
+          流し方を変えるには、分岐ノードをクリックして「分岐の流し方」から
+          「順番に流す / 交互に流す / 同時に流す / ○○だけ流す」を選びます。
+          矢印側のポップオーバーからも「この枝だけ流す（他の枝は停止）」で同じ設定ができます。
+        </p>
+        <figure class="shot shot-crop">
+          <img
+            src="usage-img/branch-badge.png"
+            alt="ALBノードの右上に付いた「順」バッジの拡大画像。EC2 #1向け・EC2 #2向けの2本の矢印が右へ伸びている"
+            loading="lazy"
+          />
+          <figcaption>ALBノード右上の分岐バッジ。「順」は「順番に流す」設定であることを示します。</figcaption>
+        </figure>
+      </section>
+
+      <section class="card" id="section-6">
+        <h2>6. キャラクター</h2>
+        <p>
+          構成図カードのヘッダには、左からキャラ選択・キャラ数・「1周」チップ・範囲選択・経路デバッグ表示・
+          ズーム操作がまとまっています。
+        </p>
+        <figure class="shot">
+          <img
+            src="usage-img/header.png"
+            alt="構成図カードのヘッダ。キャラ選択(きつね)・キャラ数ステッパー・1周14.7秒チップ・範囲選択ボタン・経路デバッグ表示チェック・ズーム操作が横並びに表示されている"
+            loading="lazy"
+          />
+          <figcaption>構成図カードのヘッダ。キャラ選択やキャラ数、ズーム操作がここにまとまっています。</figcaption>
+        </figure>
+        <p>
+          ヘッダのキャラ名をクリックすると、キャラ選択パネルが開きます。
+          プリセットは Kenney「Cube Pets」のきつね・ねこ・ぺんぎん・ひよこ・ぱんだの5種です。
+          いずれも左向きの素材で、右方向へ走らせるときは自動的に左右反転して表示されます。
+          「＋」タイルから自分の画像（PNG/JPEG/WebP、2MBまで）もアップロードできます。
+          ここで選んだキャラは全レーン共通の既定になり、レーンごとに別のキャラにしたいときは
+          サイドバーの「キャラ:」で個別に選びます。走っている最中に切り替えても、すぐに反映されます。
+        </p>
+        <figure class="shot">
+          <img
+            src="usage-img/char-picker.png"
+            alt="キャラ選択ドロップダウンパネルが開いた状態。きつね・ねこ・ぺんぎん・ひよこ・ぱんだのタイルと、画像アップロード用の＋タイルが並んでいる"
+            loading="lazy"
+          />
+          <figcaption>キャラ選択パネル。プリセット5種と「＋」からのアップロードタイルが並びます。</figcaption>
+        </figure>
+        <p>
+          ヘッダの「キャラ数」ステッパーは、図全体で同時に走らせるキャラの既定の数を設定します。
+          レーンごとに個別の数を設定している場合はそちらが優先され、サイドバーの「既定に戻す」を押すと
+          再びこの既定値に追従するようになります。
+        </p>
+      </section>
+
+      <section class="card" id="section-7">
+        <h2>7. シートとズーム</h2>
+        <p>
+          複数ページの .drawio を開くと、図の上部にページ切り替えタブが出ます。
+          経路の設定とズーム位置はページごとに別々に保存されるので、切り替えても編集内容は消えません。
+          表示の拡大縮小は「－」「＋」ボタンかマウスホイールで（0.5〜4倍）、
+          「全体」で図全体が収まる倍率に、「100%」表示のクリックで等倍に戻ります。
+          図の余白をドラッグすると表示位置を動かせます。
+        </p>
+      </section>
+
+      <section class="card" id="section-8">
+        <h2>8. GIF書き出し</h2>
+        <p>
+          「GIFで保存」を押すと書き出しダイアログが開きます。幅は480/800/1280px（既定800px）、
+          フレームレートは5/10/20fps（既定10fps）から選びます。
+          1周が30秒を超える図では、レーン速度を上げて収める提案が表示され、
+          「承諾して書き出す」でそのまま進められます。
+          書き出しは画面のズームやパンに関係なく、常に図全体が入る構図で行われます。
+          完成したGIFは「元ファイル名_runner.gif」として自動でダウンロードされます。
+        </p>
+        <figure class="shot">
+          <img
+            src="usage-img/gif-dialog.png"
+            alt="GIF書き出しダイアログ。幅480px/800px/1280px、フレームレート5fps/10fps/20fpsの選択肢と、キャンセル・書き出しボタンが表示されている"
+            loading="lazy"
+          />
+          <figcaption>GIF書き出しダイアログ。幅とフレームレートを選んで「書き出し」を押します。</figcaption>
+        </figure>
+      </section>
+
+      <section class="card" id="section-9">
+        <h2>9. トラブルシューティング</h2>
+        <p>
+          「N本の矢印を読み込めませんでした」という警告は、対応していない形の矢印をスキップしたお知らせです。
+          残りの矢印は普通に使えます。
+        </p>
+        <p>
+          「⚠ 走行できるルートがありません」と出たら、矢印の除外や「○○だけ流す」の分岐設定で
+          通り道が途切れています。サイドバーのチェック状態と分岐設定を見直すか、
+          「リセット」で最初からやり直してください。
+        </p>
+        <p>
+          キャラがどこを走るのか分かりにくいときは、ヘッダの「経路デバッグ表示」をオンにすると、
+          巡回ルートの折れ線と通過順の番号が図に重なって表示されます。
+        </p>
+        <p>
+          とても大きい図面では、書き出し時に解像度を下げる提案が出ることがあります。
+          そのまま承諾するのが安全です。
+        </p>
+      </section>
+
+      <a class="back" href="./">← アプリに戻る</a>
+      <p class="sub-links"><a href="credits.html">使用素材・ライブラリのクレジット</a></p>
+    </main>
+  </body>
+</html>

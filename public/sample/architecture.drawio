@@ -1,0 +1,126 @@
+<mxfile host="app.diagrams.net" modified="2026-07-17T00:00:00.000Z" agent="claude-code" version="24.7.5" type="device">
+  <diagram id="a2a-architecture" name="アーキテクチャ構成図">
+    <mxGraphModel dx="1400" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1100" pageHeight="700" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- ローカルマシン枠（ユーザーと音声ダッシュボードのみ） -->
+        <mxCell id="localFrame" value="ローカルマシン (Mac)" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;arcSize=5;fillColor=none;strokeColor=#666666;verticalAlign=top;align=left;fontSize=16;fontStyle=1;spacingLeft=10;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="40" width="260" height="580" as="geometry" />
+        </mxCell>
+
+        <!-- AWS Cloud枠（オーケストレーターも含め全エージェントがAgentCore Runtime） -->
+        <mxCell id="awsFrame" value="AWS Cloud (ap-northeast-1)" style="points=[[0,0,0],[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0,0],[0,1,0],[0.25,1,0],[0.5,1,0],[0.75,1,0],[1,1,0],[0,0.25,0],[0,0.5,0],[0,0.75,0],[1,0.25,0],[1,0.5,0],[1,0.75,0]];outlineConnect=0;gradientColor=none;html=1;whiteSpace=wrap;fontSize=14;fontStyle=1;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_aws_cloud_alt;strokeColor=#232F3E;fillColor=none;verticalAlign=top;align=left;spacingLeft=35;fontColor=#232F3E;dashed=0;" vertex="1" parent="1">
+          <mxGeometry x="380" y="40" width="660" height="580" as="geometry" />
+        </mxCell>
+
+        <!-- ローカル: ユーザー -->
+        <mxCell id="user1" value="ユーザー" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#232F3E;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.user;" vertex="1" parent="localFrame">
+          <mxGeometry x="95" y="90" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- ローカル: 音声ダッシュボード -->
+        <mxCell id="dashboard1" value="音声ダッシュボード" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="localFrame">
+          <mxGeometry x="30" y="390" width="200" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- AWS: オーケストレーター (AgentCore Runtime) -->
+        <mxCell id="orchestrator1" value="オーケストレーター" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#945DF2;gradientDirection=north;fillColor=#5A30B5;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=1;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.bedrock;" vertex="1" parent="awsFrame">
+          <mxGeometry x="40" y="90" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- AWS: たこ焼き屋エージェント (AgentCore Runtime) -->
+        <mxCell id="takoyaki1" value="たこ焼き屋エージェント" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#945DF2;gradientDirection=north;fillColor=#5A30B5;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=1;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.bedrock;" vertex="1" parent="awsFrame">
+          <mxGeometry x="295" y="90" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- AWS: タピオカ屋エージェント (AgentCore Runtime) -->
+        <mxCell id="tapioca1" value="タピオカ屋エージェント" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#945DF2;gradientDirection=north;fillColor=#5A30B5;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=1;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.bedrock;" vertex="1" parent="awsFrame">
+          <mxGeometry x="550" y="90" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- AWS: IoT Core（オーケストレーターの真下、ローカルのダッシュボード側に近い位置） -->
+        <mxCell id="iotcore1" value="IoT Core" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#60A337;gradientDirection=north;fillColor=#277116;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.iot_core;" vertex="1" parent="awsFrame">
+          <mxGeometry x="40" y="390" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- AWS: Bedrock (LLM推論、たこ焼き屋の真下) -->
+        <mxCell id="bedrock1" value="Amazon Bedrock" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#945DF2;gradientDirection=north;fillColor=#5A30B5;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.bedrock;" vertex="1" parent="awsFrame">
+          <mxGeometry x="295" y="390" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- AWS: DynamoDB（タピオカ屋の真下） -->
+        <mxCell id="dynamodb1" value="DynamoDB" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=#4D72F3;gradientDirection=north;fillColor=#3334B9;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.dynamodb;" vertex="1" parent="awsFrame">
+          <mxGeometry x="550" y="390" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- エッジ: ユーザー → オーケストレーター（局所フレーム間、同じ高さで水平） -->
+        <mxCell id="e1" value="質問" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2.5;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="user1" target="orchestrator1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- エッジ: オーケストレーター → たこ焼き屋Runtime（隣接、直線） -->
+        <mxCell id="e2" value="A2A (SigV4)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2.5;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="orchestrator1" target="takoyaki1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- エッジ: オーケストレーター → タピオカ屋Runtime（たこ焼き屋を避けて上を迂回） -->
+        <mxCell id="e3" value="A2A (SigV4)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2.5;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="orchestrator1" target="tapioca1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- エッジ: たこ焼き屋Runtime → DynamoDB（右下へ、中段の空きチャネルを経由） -->
+        <mxCell id="e4" value="メニュー取得" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2.5;exitX=0.9;exitY=1;exitDx=0;exitDy=0;entryX=0.25;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="takoyaki1" target="dynamodb1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- エッジ: タピオカ屋Runtime → DynamoDB（真下、直線） -->
+        <mxCell id="e5" value="メニュー取得" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="tapioca1" target="dynamodb1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- エッジ: オーケストレーター → Bedrock（中段の空きチャネルを経由） -->
+        <mxCell id="e6" value="LLM推論" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2.5;exitX=0.9;exitY=1;exitDx=0;exitDy=0;entryX=0.15;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="orchestrator1" target="bedrock1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- エッジ: たこ焼き屋Runtime → Bedrock（真下、直線） -->
+        <mxCell id="e7" value="LLM推論" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="takoyaki1" target="bedrock1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- エッジ: タピオカ屋Runtime → Bedrock（中段の空きチャネルを経由） -->
+        <mxCell id="e8" value="LLM推論" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2.5;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.85;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="tapioca1" target="bedrock1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- エッジ: オーケストレーター → IoT Core（真下、直線） -->
+        <mxCell id="e9" value="publish" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2.5;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="orchestrator1" target="iotcore1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- エッジ: たこ焼き屋Runtime → IoT Core（中段の空きチャネルを経由） -->
+        <mxCell id="e10" value="publish" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2.5;exitX=0.1;exitY=1;exitDx=0;exitDy=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="takoyaki1" target="iotcore1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- エッジ: タピオカ屋Runtime → IoT Core（中段の空きチャネルを経由、最長距離） -->
+        <mxCell id="e11" value="publish" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2.5;exitX=0.1;exitY=1;exitDx=0;exitDy=0;entryX=0.95;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="tapioca1" target="iotcore1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- エッジ: IoT Core → 音声ダッシュボード（局所フレーム間、同じ高さで水平） -->
+        <mxCell id="e12" value="読み上げ" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2.5;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="iotcore1" target="dashboard1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- 補足注記（詳細情報を1つにまとめて小さいフォントで表示） -->
+        <mxCell id="note1" value="補足: 実際の構成とは異なる仮想図（オーケストレーターもBedrock AgentCore Runtime上で稼働と仮定） ／ DynamoDBテーブル=a2a-demo-menu ／ IoT Coreトピック=alerts/rem/notify ／ Runtime=my_a2a_orchestrator.py・my_a2a_server_takoyaki.py・my_a2a_server_tapioca.py（各port 9000）" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#666666;whiteSpace=wrap;rounded=0;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="40" y="630" width="1000" height="40" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

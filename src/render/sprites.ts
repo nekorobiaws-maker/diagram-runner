@@ -1,0 +1,176 @@
+// キャラクター画像パイプライン（DESIGN.md §6.2 / §8.4 / §9）。
+// manifest.json駆動: 全エントリがsheet指定PNGをfetchで読み込む方式に統一している
+// （round14: Kenney「Cube Pets」から抜粋した5体の静止画キャラへ全キャラ差し替え。
+//  M2〜round10で存在した手続き生成キャラ（歩行シート・絵文字風静止画・ウイルス・
+//  AIロボット・芝犬・おばけ・サメ）はcanvasプリミティブ生成一式ごと撤去した。
+//  経緯・旧デザインの詳細はDESIGN.md round6〜round10各章を参照）。
+// ユーザーアップロード画像（DESIGN.md §9末尾）はadapters/userCharacterImage.tsが
+// 既に縮小済みcanvasを生成しているため、registerUploadedCharacterImageで
+// このモジュールのキャッシュに登録するだけで同じloadCharacterImage経路に乗る
+// （こちらもsheet:null＋アップロード画像登録という構造は変えていない）。
+
+import { clamp, lerp } from '../core/mathUtils.ts';
+import type { ActorState } from '../core/types.ts';
+import type { CharacterManifestEntry } from './characterManifest.ts';
+
+export interface LoadedCharacter {
+  entry: CharacterManifestEntry;
+  image: CanvasImageSource;
+}
+
+const imageCache = new Map<string, HTMLImageElement>();
+/**
+ * ユーザーアップロード画像（DESIGN.md §9末尾）のcanvasキャッシュ。
+ * adapters/userCharacterImage.tsが検証・縮小済みのcanvasを生成し、
+ * registerUploadedCharacterImageでここに登録することでloadCharacterImageが
+ * 手続き生成にフォールバックせず、そのままアップロード画像を使うようにする。
+ */
+const uploadedImageCache = new Map<string, CanvasImageSource>();
+
+/** アップロード画像をentry.idに紐づけて登録する（main.ts/ui/charPicker.tsから呼ぶ） */
+export function registerUploadedCharacterImage(entryId: string, image: CanvasImageSource): void {
+  uploadedImageCache.set(entryId, image);
+}
+
+function loadImage(url: string): Promise<HTMLImageElement> {
+  const cached = imageCache.get(url);
+  if (cached) return Promise.resolve(cached);
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      imageCache.set(url, img);
+      resolve(img);
+    };
+    img.onerror = () => reject(new Error(`キャラクター画像の読み込みに失敗しました: ${url}`));
+    img.src = url;
+  });
+}
+
+/**
+ * manifestエントリに対応するCanvasImageSourceを取得する。
+ * 優先順位: ①ユーザーアップロード登録済み → ②sheet指定ならPNGをfetch。
+ * round14で手続き生成（sheet:null時のcanvasプリミティブ描画）を撤去したため、
+ * sheet:nullかつ未アップロードのエントリは想定外（呼び出し元は必ずどちらかを満たす。
+ * main.ts/ensureCharacterLoadedはmanifestのsheet指定エントリのみ、
+ * ui/charPicker.tsのhandleUploadはregisterUploadedCharacterImage登録直後にしか
+ * loadCharacterImageへ渡さない）。
+ */
+export async function loadCharacterImage(entry: CharacterManifestEntry): Promise<CanvasImageSource> {
+  const uploaded = uploadedImageCache.get(entry.id);
+  if (uploaded) return uploaded;
+  if (entry.sheet == null) {
+    throw new Error(`キャラクター画像が見つかりません（sheet未指定・未アップロード）: ${entry.id}`);
+  }
+  return loadImage(entry.sheet);
+}
+
+export interface DrawActorOptions {
+  ctx: CanvasRenderingContext2D;
+  image: CanvasImageSource;
+  entry: CharacterManifestEntry;
+  /** 描画先（画面/GIF共通のスクリーン座標） */
+  x: number;
+  y: number;
+  facing: 1 | -1;
+  /** sceneAtが返す未モジュロの距離ベースコマ番号。ここでentry.framesにモジュロする */
+  spriteFrame: number;
+  squash: number;
+  airborne: boolean;
+  /** 静止画キャラのsin波ボビングに使う秒数（sprite種別では未使用） */
+  time: number;
+  /** 図面のズーム倍率（Transform.scale）。キャラの見た目サイズを図と一致させる */
+  zoomScale: number;
+  /**
+   * エッジ終了アクション演出中の状態（round3 機能7）。kind==='defeat'のとき、
+   * キャラ自身に回転→傾き倒れ→ポップ復帰のやられ演出を追加で掛ける。
+   */
+  effect?: ActorState['effect'];
+}
+
+const DEFEAT_SPIN_END = 0.5;
+const DEFEAT_FALL_END = 0.85;
+const DEFEAT_TILT_RAD = (75 * Math.PI) / 180;
+
+/** 喜び(joy)演出のキャラ本体ジャンプ回数・高さ（round11）。waitBobYと同様sprites.ts側の見た目オフセット */
+const JOY_JUMP_COUNT = 2;
+const JOY_JUMP_HEIGHT_PX = 9;
+
+/**
+ * やられる(defeat)演出のキャラ自身への追加変形（round3 機能7 / DESIGN.md round3計画 §8）。
+ * 0〜0.5: 2回転（easeOutQuad）／0.5〜0.85: 傾き75°+scaleY0.5へ倒れる／
+ * 0.85〜1.0: ポップ復帰（傾き・scaleYが1へ戻る）。progressのみに依存する決定的な計算。
+ */
+function defeatTransform(progress: number): { rotation: number; scaleY: number } {
+  const p = clamp(progress, 0, 1);
+  if (p <= DEFEAT_SPIN_END) {
+    const u = p / DEFEAT_SPIN_END;
+    const eased = 1 - (1 - u) * (1 - u); // easeOutQuad
+    return { rotation: eased * Math.PI * 4, scaleY: 1 };
+  }
+  if (p <= DEFEAT_FALL_END) {
+    const u = (p - DEFEAT_SPIN_END) / (DEFEAT_FALL_END - DEFEAT_SPIN_END);
+    return { rotation: lerp(0, DEFEAT_TILT_RAD, u), scaleY: lerp(1, 0.5, u) };
+  }
+  const u = (p - DEFEAT_FALL_END) / (1 - DEFEAT_FALL_END);
+  return { rotation: lerp(DEFEAT_TILT_RAD, 0, u), scaleY: lerp(0.5, 1, u) };
+}
+
+/**
+ * Scene.actorをキャラ画像でcanvasに描画する（コマ・反転・ボビング・影。DESIGN.md §8.4）。
+ * 「回転させず反転のみ」: facingの符号でscaleX相当の反転のみ行い、回転はしない
+ * （rotationMode:'flip'固定。'tangent'は将来拡張の枠のみ。DESIGN.md §8.4）。
+ * round3: kind==='defeat'の間だけdefeatTransform()による追加回転・スケールを重ねる。
+ */
+export function drawActor(opts: DrawActorOptions): void {
+  const { ctx, image, entry, x, y, facing, spriteFrame, squash, airborne, time, zoomScale, effect } = opts;
+  const isStatic = entry.type === 'static';
+  const frameIndex = isStatic ? 0 : ((spriteFrame % entry.frames) + entry.frames) % entry.frames;
+  const sx = frameIndex * entry.frameW;
+  // 素材の素の向きがfacing=1(右向き)と異なる場合（例: Kenney Cube Petsの静止画は左向き素材。
+  // baseFacing:-1）、ここで反転の符号を打ち消し合わせる（DESIGN.md §8.4のfacingとの整合。
+  // public/characters/README_assets.md参照）。type:'sprite'/'static'を問わず同じ計算式で
+  // 反転する（round14: static経路にも既にこの反転が効いていたことを確認・維持した。
+  // 旧emoji-runnerがbaseFacing:1の左右対称デザインだったため見た目上顕在化しなかっただけで、
+  // アップロードキャラ・Cube Petsのような非対称の静止画では常に有効な反転処理）。
+  const flip = facing * (entry.baseFacing ?? 1);
+
+  // 静止画キャラのみsin波ボビング＋進行方向への傾き（DESIGN.md §8.4）。airborne中は付けない
+  const bobY = isStatic && !airborne ? Math.sin((time / 0.4) * Math.PI * 2) * 3 : 0;
+  const tilt = isStatic ? (facing * 8 * Math.PI) / 180 : 0;
+
+  const defeat = effect?.kind === 'defeat' ? defeatTransform(effect.progress) : null;
+  const extraRotation = defeat?.rotation ?? 0;
+  const extraScaleY = defeat?.scaleY ?? 1;
+
+  // 待機(wait)演出（round5補足）: キャラ種別を問わず2.0秒で2往復するボビングを追加する。
+  // sin波なのでprogress=0/1でオフセット0＝区間の入り・抜けが滑らか。
+  const waitBobY = effect?.kind === 'wait' ? Math.sin(effect.progress * Math.PI * 2 * 2) * 1.5 * zoomScale : 0;
+
+  // 喜び(joy)演出（round11）: 終端で2連ジャンプする。sin波の絶対値なので0を跨がず
+  // 常に上方向（マイナス）にのみオフセットし、区間の入り・抜け(progress=0/1)でオフセット0。
+  const joyJumpY =
+    effect?.kind === 'joy'
+      ? -Math.abs(Math.sin(effect.progress * Math.PI * JOY_JUMP_COUNT)) * JOY_JUMP_HEIGHT_PX * zoomScale
+      : 0;
+
+  const effectiveScale = entry.scale * zoomScale;
+  const drawW = entry.frameW * effectiveScale;
+  const drawH = entry.frameH * effectiveScale;
+  const anchorX = entry.anchor.x * effectiveScale;
+  const anchorY = entry.anchor.y * effectiveScale;
+
+  // 足元の楕円影（キャラ本体より先に描く）
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 4 * zoomScale, drawW * 0.28, drawH * 0.08, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(x, y + bobY + waitBobY + joyJumpY);
+  ctx.rotate(tilt + extraRotation);
+  ctx.scale(flip, squash * extraScaleY);
+  ctx.drawImage(image, sx, 0, entry.frameW, entry.frameH, -anchorX, -anchorY, drawW, drawH);
+  ctx.restore();
+}

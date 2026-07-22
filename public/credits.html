@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>クレジット — Diagram Runner</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      html,
+      body {
+        margin: 0;
+        background: #14161b;
+        color: #eef0f4;
+        font-family: -apple-system, 'Hiragino Kaku Gothic ProN', 'Segoe UI', sans-serif;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 32px 20px 64px;
+      }
+      h1 {
+        font-size: 20px;
+        margin-bottom: 4px;
+      }
+      p.lead {
+        color: #b9c0cf;
+        font-size: 13px;
+        margin-top: 0;
+      }
+      section {
+        margin-top: 28px;
+        padding: 16px 20px;
+        border-radius: 12px;
+        background: rgba(35, 38, 49, 0.65);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      h2 {
+        font-size: 15px;
+        margin: 0 0 8px;
+      }
+      dl {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.7;
+      }
+      dt {
+        color: #b9c0cf;
+        margin-top: 8px;
+      }
+      dd {
+        margin: 0 0 4px;
+      }
+      a {
+        color: #66c2ff;
+      }
+      code {
+        background: rgba(255, 255, 255, 0.08);
+        padding: 1px 5px;
+        border-radius: 4px;
+        font-size: 12px;
+      }
+      .back {
+        display: inline-block;
+        margin-top: 32px;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>クレジット</h1>
+      <p class="lead">
+        Diagram Runner が使用しているサードパーティ素材・ライブラリの一覧です。
+        いずれも同梱ライセンス文書に基づき利用しています。
+      </p>
+
+      <section>
+        <h2>draw.io (diagrams.net) ビューア</h2>
+        <dl>
+          <dt>ファイル</dt>
+          <dd><code>/vendor/viewer.min.js</code>, <code>/vendor/shapes-14-6-5.min.js</code></dd>
+          <dt>著作権</dt>
+          <dd>Copyright (c) JGraph Ltd / draw.io AG</dd>
+          <dt>ライセンス</dt>
+          <dd>Apache License, Version 2.0（<a href="vendor/LICENSE-drawio.txt">全文</a>）</dd>
+          <dt>取得元・バージョン記録</dt>
+          <dd><a href="vendor/VERSIONS.md">/vendor/VERSIONS.md</a></dd>
+        </dl>
+      </section>
+
+      <section>
+        <h2>Kenney「Cube Pets」（プリセットキャラクター静止画5体）</h2>
+        <dl>
+          <dt>ファイル</dt>
+          <dd>
+            <code>/characters/cubepet-fox.png</code>,
+            <code>/characters/cubepet-cat.png</code>,
+            <code>/characters/cubepet-penguin.png</code>,
+            <code>/characters/cubepet-chick.png</code>,
+            <code>/characters/cubepet-panda.png</code>
+          </dd>
+          <dt>作者</dt>
+          <dd>Kenney（<a href="https://www.kenney.nl/assets/cube-pets">www.kenney.nl</a>）</dd>
+          <dt>ライセンス</dt>
+          <dd>
+            Creative Commons Zero (CC0) — クレジット表記は必須ではありませんが、
+            礼儀として記載しています（<a href="characters/LICENSE-kenney.txt">全文</a>）
+          </dd>
+          <dt>加工内容</dt>
+          <dd>
+            パック同梱のプレビュー静止画（64×64px）を加工せずそのまま使用。
+            詳細は <a href="characters/README_assets.md">/characters/README_assets.md</a> を参照
+          </dd>
+        </dl>
+      </section>
+
+      <section>
+        <h2>使用ライブラリ（MITベース。ソースコードにバンドル）</h2>
+        <dl>
+          <dt>pako</dt>
+          <dd>圧縮.drawioファイルの展開（deflate-raw）に使用。ライセンス: MIT AND Zlib</dd>
+          <dt>gifenc</dt>
+          <dd>GIFアニメーションのエンコードに使用。ライセンス: MIT</dd>
+        </dl>
+      </section>
+
+      <a class="back" href="./">← アプリに戻る</a>
+    </main>
+  </body>
+</html>

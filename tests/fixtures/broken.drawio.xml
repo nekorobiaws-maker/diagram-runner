@@ -1,0 +1,13 @@
+<mxfile host="app.diagrams.net" modified="2026-07-17T00:00:00.000Z" agent="claude-code" version="24.7.5" type="device">
+  <diagram id="broken-sample" name="壊れたXML">
+    <mxGraphModel dx="800" dy="600" grid="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="unterminated" value="閉じタグ忘れ" style="rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="40" width="120" height="60" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile

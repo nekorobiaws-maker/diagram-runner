@@ -1,0 +1,266 @@
+<mxfile host="app.diagrams.net" modified="2026-07-17T00:00:00.000Z" agent="claude-code" version="24.7.5" type="device">
+  <diagram id="serverless-web-system" name="AWSサーバレスWEBシステム構成図">
+    <mxGraphModel dx="1980" dy="1060" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1980" pageHeight="1060" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- ============ タイトル ============ -->
+        <mxCell id="title" value="AWSサーバレスWEBシステム構成図（本格版）" style="text;html=1;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;fontColor=#232F3E;whiteSpace=wrap;rounded=0;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="550" y="15" width="900" height="34" as="geometry" />
+        </mxCell>
+
+        <!-- ============ ユーザー（クライアント） ============ -->
+        <mxCell id="user1" value="ユーザー" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#232F3E;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=1;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.user;" vertex="1" parent="1">
+          <mxGeometry x="30" y="245" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- ============ AWS Cloud 枠 ============ -->
+        <mxCell id="awsCloudFrame" value="AWS Cloud" style="points=[[0,0,0],[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0,0],[0,1,0],[0.25,1,0],[0.5,1,0],[0.75,1,0],[1,1,0],[0,0.25,0],[0,0.5,0],[0,0.75,0],[1,0.25,0],[1,0.5,0],[1,0.75,0]];outlineConnect=0;gradientColor=none;html=1;whiteSpace=wrap;fontSize=16;fontStyle=1;container=0;pointerEvents=0;collapsible=0;recursiveResize=0;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_aws_cloud_alt;strokeColor=#232F3E;fillColor=none;verticalAlign=top;align=left;spacingLeft=35;fontColor=#232F3E;dashed=0;" vertex="1" parent="1">
+          <mxGeometry x="140" y="60" width="1800" height="900" as="geometry" />
+        </mxCell>
+
+        <!-- ============ ゾーン枠（背景装飾のみ、containerにしない） ============ -->
+        <mxCell id="zoneDeliveryFrame" value="配信・認証層" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F0FF;strokeColor=#8C4FFF;dashed=1;verticalAlign=top;align=left;fontSize=13;fontStyle=1;fontColor=#8C4FFF;spacingLeft=12;spacingTop=8;arcSize=3;pointerEvents=0;" vertex="1" parent="1">
+          <mxGeometry x="180" y="100" width="420" height="460" as="geometry" />
+        </mxCell>
+
+        <mxCell id="zoneApiFrame" value="API層" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF6EE;strokeColor=#ED7100;dashed=1;verticalAlign=top;align=left;fontSize=13;fontStyle=1;fontColor=#ED7100;spacingLeft=12;spacingTop=8;arcSize=3;pointerEvents=0;" vertex="1" parent="1">
+          <mxGeometry x="650" y="100" width="430" height="460" as="geometry" />
+        </mxCell>
+
+        <mxCell id="zoneDataFrame" value="データ層" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF0FB;strokeColor=#3334B9;dashed=1;verticalAlign=top;align=left;fontSize=13;fontStyle=1;fontColor=#3334B9;spacingLeft=12;spacingTop=8;arcSize=3;pointerEvents=0;" vertex="1" parent="1">
+          <mxGeometry x="1130" y="100" width="420" height="460" as="geometry" />
+        </mxCell>
+
+        <mxCell id="zoneBatchFrame" value="バッチ処理" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF9F2;strokeColor=#ED7100;dashed=1;verticalAlign=top;align=left;fontSize=13;fontStyle=1;fontColor=#ED7100;spacingLeft=12;spacingTop=8;arcSize=3;pointerEvents=0;" vertex="1" parent="1">
+          <mxGeometry x="180" y="620" width="1370" height="280" as="geometry" />
+        </mxCell>
+
+        <mxCell id="zoneMonitorFrame" value="監視" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FDF0F5;strokeColor=#B0084D;dashed=1;verticalAlign=top;align=left;fontSize=13;fontStyle=1;fontColor=#B0084D;spacingLeft=12;spacingTop=8;arcSize=3;pointerEvents=0;" vertex="1" parent="1">
+          <mxGeometry x="1600" y="100" width="300" height="800" as="geometry" />
+        </mxCell>
+
+        <!-- ============ 配信・認証層 ノード ============ -->
+        <mxCell id="route53" value="Route 53" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#8C4FFF;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.route_53;" vertex="1" parent="1">
+          <mxGeometry x="210" y="180" width="60" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="waf1" value="WAF" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#DD344C;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.waf;" vertex="1" parent="1">
+          <mxGeometry x="210" y="320" width="60" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cloudfront1" value="CloudFront" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#8C4FFF;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cloudfront;" vertex="1" parent="1">
+          <mxGeometry x="195" y="420" width="90" height="90" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s3Static" value="S3&#10;(静的サイト)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#7AA116;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.s3;" vertex="1" parent="1">
+          <mxGeometry x="340" y="430" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cognito1" value="Cognito&#10;(ユーザープール)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#DD344C;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cognito;" vertex="1" parent="1">
+          <mxGeometry x="430" y="180" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- ============ API層 ノード ============ -->
+        <mxCell id="apiGateway1" value="API Gateway" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#E7157B;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.api_gateway;" vertex="1" parent="1">
+          <mxGeometry x="760" y="150" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="lambdaRead" value="Lambda&#10;参照系API" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda;" vertex="1" parent="1">
+          <mxGeometry x="690" y="290" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="lambdaWrite" value="Lambda&#10;更新系API" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda;" vertex="1" parent="1">
+          <mxGeometry x="920" y="290" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="elastiCache1" value="ElastiCache&#10;(キャッシュ)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#3334B9;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.elasticache;" vertex="1" parent="1">
+          <mxGeometry x="690" y="420" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- ============ データ層 ノード ============ -->
+        <mxCell id="dynamodb1" value="DynamoDB" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#3334B9;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.dynamodb;" vertex="1" parent="1">
+          <mxGeometry x="1170" y="150" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="dynamoStreams1" value="DynamoDB&#10;Streams" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#3334B9;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.dynamodb_stream;" vertex="1" parent="1">
+          <mxGeometry x="1170" y="290" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="lambdaStream" value="Lambda&#10;ストリーム処理" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda;" vertex="1" parent="1">
+          <mxGeometry x="1170" y="420" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="sqsNotify" value="SQS&#10;(後続通知)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#E7157B;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.sqs;" vertex="1" parent="1">
+          <mxGeometry x="1380" y="420" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- ============ バッチ処理 ノード ============ -->
+        <mxCell id="eventBridgeCron" value="EventBridge&#10;(cron)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#E7157B;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.eventbridge;" vertex="1" parent="1">
+          <mxGeometry x="220" y="660" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s3Data" value="S3&#10;(データバケット)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#7AA116;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.s3;" vertex="1" parent="1">
+          <mxGeometry x="220" y="800" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ecr1" value="ECR" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#7AA116;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.ecr;" vertex="1" parent="1">
+          <mxGeometry x="380" y="800" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="awsBatch1" value="AWS Batch" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.batch;" vertex="1" parent="1">
+          <mxGeometry x="500" y="700" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="eventBridgeState" value="EventBridge&#10;(状態変化イベント)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#E7157B;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.eventbridge;" vertex="1" parent="1">
+          <mxGeometry x="700" y="700" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="snsOps" value="SNS&#10;(運用通知)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#E7157B;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.sns;" vertex="1" parent="1">
+          <mxGeometry x="900" y="700" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="emailNotify" value="メール通知&#10;(運用担当者)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3F3;strokeColor=#B0084D;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1060" y="705" width="110" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- ============ 監視 ノード ============ -->
+        <mxCell id="cloudwatch1" value="CloudWatch&#10;(Logs/Metrics)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#B0084D;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cloudwatch;" vertex="1" parent="1">
+          <mxGeometry x="1650" y="250" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cloudwatchAlarm1" value="CloudWatch&#10;Alarm" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#B0084D;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.alarm;" vertex="1" parent="1">
+          <mxGeometry x="1650" y="450" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- ============ エッジ（実線＝同期リクエスト／データフロー） ============ -->
+
+        <mxCell id="e1" value="DNSクエリ" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="user1" target="route53">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e2" value="HTTPSアクセス" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2;exitX=1;exitY=0.7;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="user1" target="waf1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e3" value="通過" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="waf1" target="cloudfront1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e4" value="静的コンテンツ" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cloudfront1" target="s3Static">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e5" value="/api/*" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="cloudfront1" target="apiGateway1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e7" value="/items (GET)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="apiGateway1" target="lambdaRead">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e8" value="/items (POST)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2;exitX=0.7;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="apiGateway1" target="lambdaWrite">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e9" value="キャッシュ参照" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="lambdaRead" target="elastiCache1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e10" value="読み取り" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="lambdaRead" target="dynamodb1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e11" value="書き込み" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.7;entryDx=0;entryDy=0;" edge="1" parent="1" source="lambdaWrite" target="dynamodb1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e12" value="変更検知" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="dynamodb1" target="dynamoStreams1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e13" value="Stream" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="dynamoStreams1" target="lambdaStream">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e14" value="後続通知" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="lambdaStream" target="sqsNotify">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e15" value="cron起動" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="eventBridgeCron" target="awsBatch1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e17" value="入力データ取得" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.7;entryDx=0;entryDy=0;" edge="1" parent="1" source="s3Data" target="awsBatch1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e18" value="バッチ更新" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2;exitX=0.7;exitY=0;exitDx=0;exitDy=0;entryX=0.3;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="awsBatch1" target="dynamodb1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e21" value="メール送信" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="snsOps" target="emailNotify">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e27" value="しきい値監視" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#232F3E;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#232F3E;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="cloudwatch1" target="cloudwatchAlarm1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ============ エッジ（点線＝非同期・補助的関係：認証／イベント／ログ／アラーム） ============ -->
+
+        <mxCell id="e6" value="JWT検証" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#666666;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#666666;strokeWidth=1.5;dashed=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="cognito1" target="apiGateway1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e16" value="イメージPull" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#666666;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#666666;strokeWidth=1.5;dashed=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.3;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="ecr1" target="awsBatch1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e19" value="ジョブ状態変化" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#666666;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#666666;strokeWidth=1.5;dashed=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="awsBatch1" target="eventBridgeState">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e20" value="失敗イベント" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#666666;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#666666;strokeWidth=1.5;dashed=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="eventBridgeState" target="snsOps">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e22" value="メトリクス" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#666666;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#666666;strokeWidth=1.5;dashed=1;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.1;entryDx=0;entryDy=0;" edge="1" parent="1" source="apiGateway1" target="cloudwatch1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e23" value="ログ" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#666666;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#666666;strokeWidth=1.5;dashed=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="lambdaRead" target="cloudwatch1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e24" value="ログ" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#666666;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#666666;strokeWidth=1.5;dashed=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="lambdaWrite" target="cloudwatch1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e25" value="ログ" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#666666;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#666666;strokeWidth=1.5;dashed=1;exitX=1;exitY=0.7;exitDx=0;exitDy=0;entryX=0;entryY=0.7;entryDx=0;entryDy=0;" edge="1" parent="1" source="lambdaStream" target="cloudwatch1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e26" value="ログ" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#666666;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#666666;strokeWidth=1.5;dashed=1;exitX=1;exitY=0.7;exitDx=0;exitDy=0;entryX=0;entryY=0.9;entryDx=0;entryDy=0;" edge="1" parent="1" source="awsBatch1" target="cloudwatch1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e28" value="アラーム通知" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;fontColor=#666666;align=center;verticalAlign=middle;endArrow=block;elbow=vertical;jettySize=auto;orthogonalLoop=1;strokeColor=#666666;strokeWidth=1.5;dashed=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="cloudwatchAlarm1" target="snsOps">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ============ 凡例 ============ -->
+        <mxCell id="legend" value="── 実線：同期リクエスト／データフロー　　┈┈ 点線：非同期・補助的関係（認証・イベント通知・ログ／メトリクス送信・アラーム通知）" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fontStyle=1;fontColor=#232F3E;whiteSpace=wrap;rounded=0;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="180" y="975" width="900" height="24" as="geometry" />
+        </mxCell>
+
+        <!-- ============ 補足注記 ============ -->
+        <mxCell id="note1" value="補足: WEBリクエストは ユーザー→Route53(DNS)→WAF→CloudFront→(S3静的配信 or /api/*でAPI Gateway) の経路で処理。API GatewayはCognitoユーザープールでJWT検証後、参照系/更新系Lambdaにルーティングし、参照系はElastiCacheをキャッシュ利用してDynamoDBを読み取り、更新系はDynamoDBへ直接書き込みます。DynamoDB Streamsの変更はLambdaでストリーム処理しSQSへ後続通知します。バッチ処理はEventBridge(cron)がAWS Batchを起動し、ECRのイメージとS3データバケットの入力を用いてDynamoDBを更新、ジョブの状態変化はEventBridge経由でSNSに通知されメール送信されます。API Gateway/Lambda/AWS BatchはCloudWatchへログ・メトリクスを送信し、しきい値超過時はCloudWatch AlarmからSNSへ通知します。" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#666666;whiteSpace=wrap;rounded=0;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="180" y="1000" width="1720" height="55" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

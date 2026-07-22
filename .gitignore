@@ -1,0 +1,31 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+
+# エージェント設定・秘密情報
+.claude/
+*.env*
+
+# ルート直下の開発用スクリーンショット（public/配下の画像は対象外）
+/*.png
+
+# ルート直下の使い捨て検証スクリプト（scripts/配下は下でまとめて除外）
+/check_*.mjs
+/test_*.cjs
+/test_confirm.js
+/retest.cjs
+/inspect.cjs
+/inspect_api.cjs
+/debug_config.cjs
+/shark-check.cjs
+/shark-check-fix.cjs
+/shark-inspect.cjs
+/final_check.mjs
+/close_browser.mjs
+
+# 開発用検証スクリプト一式（ユーザー名入り絶対パスが埋まっているため非公開）
+/scripts/
+
+# タイポ名の重複ファイル（public/sample/に同一内容があるため非公開。ファイル自体は削除しない）
+/aws-waf-alb-ec2-rds.drawioaws-waf-alb-ec2-rds.drawio

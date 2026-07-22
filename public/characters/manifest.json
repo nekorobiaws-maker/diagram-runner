@@ -1,0 +1,67 @@
+[
+  {
+    "id": "cubepet-fox",
+    "name": "きつね",
+    "sheet": "/characters/cubepet-fox.png",
+    "frameW": 64,
+    "frameH": 64,
+    "frames": 1,
+    "anchor": { "x": 32, "y": 57 },
+    "scale": 1,
+    "type": "static",
+    "baseFacing": -1,
+    "themeColor": "#E8862E"
+  },
+  {
+    "id": "cubepet-cat",
+    "name": "ねこ",
+    "sheet": "/characters/cubepet-cat.png",
+    "frameW": 64,
+    "frameH": 64,
+    "frames": 1,
+    "anchor": { "x": 32, "y": 57 },
+    "scale": 1,
+    "type": "static",
+    "baseFacing": -1,
+    "themeColor": "#8A7FA8"
+  },
+  {
+    "id": "cubepet-penguin",
+    "name": "ぺんぎん",
+    "sheet": "/characters/cubepet-penguin.png",
+    "frameW": 64,
+    "frameH": 64,
+    "frames": 1,
+    "anchor": { "x": 32, "y": 45 },
+    "scale": 1,
+    "type": "static",
+    "baseFacing": -1,
+    "themeColor": "#3A4A5A"
+  },
+  {
+    "id": "cubepet-chick",
+    "name": "ひよこ",
+    "sheet": "/characters/cubepet-chick.png",
+    "frameW": 64,
+    "frameH": 64,
+    "frames": 1,
+    "anchor": { "x": 32, "y": 45 },
+    "scale": 1,
+    "type": "static",
+    "baseFacing": -1,
+    "themeColor": "#FFC53D"
+  },
+  {
+    "id": "cubepet-panda",
+    "name": "ぱんだ",
+    "sheet": "/characters/cubepet-panda.png",
+    "frameW": 64,
+    "frameH": 64,
+    "frames": 1,
+    "anchor": { "x": 32, "y": 54 },
+    "scale": 1,
+    "type": "static",
+    "baseFacing": -1,
+    "themeColor": "#4A4A55"
+  }
+]

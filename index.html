@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Diagram Runner</title>
+    <script>
+      // round15: ダークモードFOUC対策。CSSが先に適用されmain.tsが起動するまでの一瞬
+      // ライトで描画されるのを防ぐため、保存済みテーマをここで先行適用する
+      // （main.ts起動時にdocumentElement.dataset.themeを読み直してボタン表示を同期する）。
+      try {
+        if (localStorage.getItem('dr-theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <!--
+      ロード順序（DESIGN.md §6.2 / §7 ②）:
+        1. NO_FO事前設定（viewer.min.jsロード前にwindow上で設定が必要）
+        2. /vendor/viewer.min.js   … drawio公式ビューア（public/vendor/に配置）
+        3. /vendor/shapes-14-6-5.min.js … AWS4等の追加シェイプ
+        4. /src/main.ts            … アプリ本体（vendorスクリプトのonload完了待ちは
+                                      renderDiagram側でPromise化する。詳細はM1で実装）
+    -->
+    <script>
+      // mxClient.NO_FO = true 相当の事前設定。
+      // ラベルをforeignObjectでなくSVG <text>で描画し、GIF書き出し時の
+      // canvas taintをプレビュー段階から回避する（DESIGN.md §4）。
+      // viewer.min.jsはロード時にwindow.mxClientを定義するため、
+      // ロード直前のこの位置でフラグを仕込み、ロード直後に確実に適用する。
+      // ※ 適用方式の実機検証と最終化はM1担当が行う（骨格のみ）。
+      window.DIAGRAM_RUNNER_NO_FO = true;
+      window.mxLoadResources = false; // 言語リソースの外部fetchを抑止（完全静的化）
+      window.mxLoadStylesheets = true;
+
+      // --- 完全オフライン化: viewer.min.js内蔵の既定URL(viewer.diagrams.net)を
+      //     セルフホストの /vendor/ 配下へ向ける（DESIGN §18「外部ネットワークなしで完全動作」）。
+      //     viewer.min.jsはロード時にこれらのwindowグローバルを参照して
+      //     STENCIL_PATH / SHAPES_PATH / STYLE_PATH / mxBasePath を確定するため、
+      //     必ずロード前(このスクリプト)で設定する。
+      //     AWS4アイコンは shape=mxgraph.aws4.* 出現時に
+      //       SHAPES_PATH + "/mxAWS4.js" と STENCIL_PATH + "/aws4.xml"
+      //     を遅延fetchする（public/vendor/shapes/・public/vendor/stencils/ に同梱）。
+      // %BASE_URL%はVite組み込みのHTML置換プレースホルダー（vite.config.tsのbaseに連動、
+      // 末尾スラッシュ込み）。GitHub Pagesのプロジェクトページ配信(/moveing_drawio/配下)でも
+      // 正しいパスになるよう、ここでは決め打ちの'/vendor/...'を使わない。
+      window.SHAPES_PATH = '%BASE_URL%vendor/shapes';
+      window.STENCIL_PATH = '%BASE_URL%vendor/stencils';
+      window.STYLE_PATH = '%BASE_URL%vendor/styles';
+      window.mxBasePath = '%BASE_URL%vendor/mxgraph';
+      window.RESOURCES_PATH = '%BASE_URL%vendor/resources';
+      window.DRAW_MATH_URL = '%BASE_URL%vendor/math'; // 使用しないが既定の外部URLを潰す保険
+
+      // --- MathJax外部ロードの無効化 ---
+      // viewer.min.js末尾のIIFEは Editor.initMath() を無条件に呼び、
+      // typeof window.MathJax === 'undefined' の場合に
+      // DRAW_MATH_URL + "/startup.js"（既定 https://viewer.diagrams.net/math4/es5）を
+      // <script>で外部ロードする。本アプリはLaTeX数式を扱わない（サンプルもmath="0"）ため、
+      // window.MathJaxを定義済みにしてこの外部ロードを完全に抑止する。
+      // 数式描画は使わないので中身はno-opスタブで十分。
+      window.MathJax = {
+        typeset: function () {},
+        typesetClear: function () {},
+        typesetPromise: function () { return Promise.resolve(); },
+        startup: {},
+      };
+    </script>
+    <script src="%BASE_URL%vendor/viewer.min.js"></script>
+    <script>
+      // viewer.min.jsロード直後・レンダリング開始前にNO_FOを適用する骨格。
+      if (window.DIAGRAM_RUNNER_NO_FO && window.mxClient) {
+        window.mxClient.NO_FO = true;
+      }
+    </script>
+    <script src="%BASE_URL%vendor/shapes-14-6-5.min.js"></script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

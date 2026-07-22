@@ -1,0 +1,2549 @@
+/* Diagram Runner — round5: AWSコンソール風ライトテーマ（Cloudscape風）への全面刷新。
+   デザインモック（design-aws-console.html）の配色・カード・セグメント・バッジ・タイルの
+   言語に統一する。トークンが唯一の真実源で、各コンポーネントは変数参照のみを行う
+   （生の16進値をコンポーネント側セレクタに直接書かない）。 */
+
+:root {
+  color-scheme: light;
+
+  /* --- 色 --- */
+  --dr-nav-bg: #232f3e; /* トップナビ */
+  --dr-nav-divider: #414d5c; /* ナビ内区切り・セグメント活性面と兼用 */
+  --dr-accent: #ff9900; /* アクセント（再生・主ボタン） */
+  --dr-accent-hover: #ec7211;
+  --dr-link: #0972d3; /* リンク・シーク充填・選択枠・フォーカスリング */
+  --dr-success: #037f0c; /* ● 有効 */
+  --dr-danger: #d13212; /* ▲ 状態行・エラー */
+  --dr-warning: #8d6605; /* 警告文（ライト背景でのコントラスト確保） */
+  --dr-bg: #f2f3f3; /* ページ背景 */
+  --dr-surface: #ffffff; /* カード面 */
+  --dr-surface-sub: #fafafa; /* カード内サブ面（分岐カード・フッタ） */
+  --dr-selected-bg: #f1faff; /* 選択タイル背景 */
+  --dr-border: #d5dbdb; /* カード外枠 */
+  --dr-border-weak: #eaeded; /* カード内区切り */
+  --dr-border-strong: #687078; /* コントロール枠（ズーム・ピル・破線タイル） */
+  --dr-text: #16191f;
+  --dr-text-sub: #545b64;
+  --dr-text-muted: #687078;
+  --dr-seg-active: #414d5c; /* セグメントコントロール活性 */
+
+  /* round15: ダークモード対応で新設したトークン。--dr-stage-bg / --dr-accent-textは
+     両テーマで値が変わらない「固定を明示したいもの」、他4つは値がダークで変わる
+     「据え置き14箇所とは別に個別対応が必要だったもの」（DESIGN.md §27参照）。 */
+  --dr-stage-bg: #ffffff; /* 図面ステージ専用。--dr-surfaceと切り離し、ダークでも常に白（図のインライン黒ラベル・GIF白背景と一致させるため） */
+  --dr-warning-bg: #fdf6e5; /* 警告帯・empty notice の背景 */
+  --dr-warning-border: #f0dfa8; /* 同上の枠線 */
+  --dr-tooltip-bg: #16191f; /* シークバーtickツールチップの背景 */
+  --dr-tooltip-text: #ffffff; /* 同上の文字（--dr-text背景に対する固定の反転色） */
+  --dr-accent-text: #16191f; /* オレンジ地ボタン（--dr-accent背景）の文字色。両テーマで固定 */
+
+  /* --- 形状・影 --- */
+  --dr-radius-card: 8px;
+  --dr-radius-ctrl: 2px; /* セグメント・select・checkbox */
+  --dr-radius-pill: 20px;
+  --dr-shadow-card: 0 1px 1px rgba(0, 28, 36, 0.15);
+  --dr-shadow-popover: 0 4px 20px rgba(0, 28, 36, 0.25);
+
+  /* --- 間隔（主要のみ） --- */
+  --dr-gap-card: 16px;
+  --dr-pad-card: 10px 16px;
+}
+
+/* round15: ダークモード（トップナビのトグルで切替。既定はライト＝data-theme属性なし）。
+   :root[data-theme='dark']は:rootより詳細度で確実に勝つため、上書きしたいトークンだけを
+   ここに列挙する（--dr-nav-bg/--dr-nav-divider/--dr-accent/--dr-accent-hover/--dr-stage-bg/
+   --dr-accent-textは両テーマ共通のため書かない。DESIGN.md §27参照）。 */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --dr-link: #539fe5;
+  --dr-success: #3fb950;
+  --dr-danger: #ff6161;
+  --dr-warning: #e0b13d;
+  --dr-bg: #10171f;
+  --dr-surface: #1b232d;
+  --dr-surface-sub: #161d26;
+  --dr-selected-bg: #11293e;
+  --dr-border: #3a4553;
+  --dr-border-weak: #2a3441;
+  --dr-border-strong: #7d8998;
+  --dr-text: #eef0f4;
+  --dr-text-sub: #adb8c4;
+  --dr-text-muted: #8d99a8;
+  --dr-seg-active: #5f6b7a;
+  --dr-shadow-card: 0 1px 1px rgba(0, 0, 0, 0.5);
+  --dr-shadow-popover: 0 4px 20px rgba(0, 0, 0, 0.6);
+
+  --dr-warning-bg: #33290a;
+  --dr-warning-border: #665214;
+  --dr-tooltip-bg: #eaeded;
+  --dr-tooltip-text: #16191f;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--dr-bg);
+  color: var(--dr-text);
+  font-family:
+    'Noto Sans JP',
+    -apple-system,
+    'Hiragino Kaku Gothic ProN',
+    'Hiragino Sans',
+    'Segoe UI',
+    Arial,
+    sans-serif;
+}
+
+#app {
+  height: 100vh;
+}
+
+.dr-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* --- トップナビ（round5） --- */
+
+.dr-topnav {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 20px;
+  height: 44px;
+  flex: 0 0 auto;
+  background: var(--dr-nav-bg);
+  color: #fff;
+}
+
+.dr-topnav-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dr-logo-mark {
+  color: var(--dr-accent);
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 0.01em;
+}
+
+.dr-topnav h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.dr-topnav-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--dr-nav-divider);
+  flex: 0 0 auto;
+}
+
+.dr-credits-link {
+  font-size: 12px;
+  color: #d1d5db;
+  text-decoration: none;
+}
+
+.dr-credits-link:hover,
+.dr-credits-link:focus-visible {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.dr-topnav-spacer {
+  flex: 1;
+}
+
+/* round15: テーマ切替ボタン（ナビ用ゴーストボタン。ナビは両テーマ共通のダーク面のため、
+   既存のナビ内生値（#d1d5db/#fff、L151/157）と同じ流儀で固定色を使う。トークン化はしない）。 */
+.dr-theme-toggle {
+  flex: 0 0 auto;
+  font-family: inherit;
+  background: transparent;
+  border: 1px solid var(--dr-nav-divider);
+  color: #d1d5db;
+  border-radius: var(--dr-radius-pill);
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dr-theme-toggle:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.dr-theme-toggle:focus-visible {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* --- 共通ボタン --- */
+
+.dr-btn,
+.dr-btn-primary {
+  font-family: inherit;
+  border-radius: var(--dr-radius-ctrl);
+  border: 1px solid var(--dr-border-strong);
+  background: var(--dr-surface);
+  color: var(--dr-text-sub);
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dr-btn:hover {
+  background: var(--dr-bg);
+  color: var(--dr-text);
+}
+
+.dr-btn-primary {
+  background: var(--dr-accent);
+  border-color: var(--dr-accent);
+  color: var(--dr-accent-text);
+  font-weight: 700;
+}
+
+.dr-btn-primary:hover {
+  background: var(--dr-accent-hover);
+  border-color: var(--dr-accent-hover);
+}
+
+/* 白ピル／オレンジピル（round5: トップナビ「＋新しいファイル」・リセット・GIFで保存等で使う） */
+.dr-pill,
+.dr-pill-primary {
+  font-family: inherit;
+  border-radius: var(--dr-radius-pill);
+  border: 1px solid var(--dr-border-strong);
+  background: var(--dr-surface);
+  color: var(--dr-text-sub);
+  padding: 6px 16px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dr-pill:hover {
+  background: var(--dr-bg);
+  color: var(--dr-text);
+}
+
+.dr-pill-primary {
+  background: var(--dr-accent);
+  border-color: var(--dr-accent);
+  color: var(--dr-accent-text);
+}
+
+.dr-pill-primary:hover {
+  background: var(--dr-accent-hover);
+  border-color: var(--dr-accent-hover);
+}
+
+.dr-btn:focus-visible,
+.dr-btn-primary:focus-visible,
+.dr-pill:focus-visible,
+.dr-pill-primary:focus-visible,
+input:focus-visible,
+select:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 2px;
+}
+
+.dr-btn:disabled,
+.dr-btn-primary:disabled,
+.dr-pill:disabled,
+.dr-pill-primary:disabled,
+.dr-btn-icon:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* --- ドロップゾーン --- */
+
+.dr-dropzone {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 20px;
+  background: var(--dr-surface);
+  border: 2px dashed var(--dr-border-strong);
+  border-radius: 16px;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dr-dropzone.dragover {
+  border-color: var(--dr-accent);
+  background: color-mix(in srgb, var(--dr-accent) 6%, transparent);
+}
+
+.dr-dropzone p {
+  margin: 0;
+  color: var(--dr-text-sub);
+}
+
+.dr-file-label {
+  font-size: 12px;
+  color: var(--dr-text-sub);
+  cursor: pointer;
+}
+
+.dr-status {
+  min-height: 1.2em;
+  font-size: 12px;
+  color: var(--dr-danger);
+}
+
+/* --- メインレイアウト（round2: ステージ＋経路編集パネルの横並び） --- */
+.dr-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: var(--dr-gap-card) 20px 20px;
+  gap: var(--dr-gap-card);
+  align-items: stretch;
+  background: var(--dr-bg);
+}
+
+/* --- キャンバスカード（round5: 旧stage-col。ヘッダ/タブ/警告/ステージ/フッタを1枚の白カードへ統合） --- */
+.dr-canvas-card {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--dr-surface);
+  border: 1px solid var(--dr-border);
+  border-radius: var(--dr-radius-card);
+  box-shadow: var(--dr-shadow-card);
+  overflow: hidden;
+}
+
+.dr-card-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: var(--dr-pad-card);
+  border-bottom: 1px solid var(--dr-border-weak);
+  flex: 0 0 auto;
+}
+
+.dr-card-heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--dr-text);
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.dr-card-heading-sub {
+  font-weight: 400;
+  color: var(--dr-text-muted);
+  font-size: 13px;
+}
+
+.dr-card-header-spacer {
+  flex: 1;
+}
+
+.dr-card-header-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--dr-text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dr-card-header-checkbox input {
+  accent-color: var(--dr-link);
+  width: 14px;
+  height: 14px;
+}
+
+.dr-card-header-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--dr-border-weak);
+  flex: 0 0 auto;
+}
+
+/* --- シート切替タブ（round4: 複数<diagram>対応。round5: 下線タブへ再スタイル） --- */
+.dr-sheet-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--dr-border-weak);
+  flex: 0 0 auto;
+}
+
+.dr-sheet-tabs[hidden] {
+  display: none;
+}
+
+.dr-sheet-tab {
+  font-family: inherit;
+  padding: 8px 4px;
+  margin: 0 8px -1px 0;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--dr-text-sub);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dr-sheet-tab:hover {
+  color: var(--dr-text);
+}
+
+.dr-sheet-tab:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.dr-sheet-tab-active {
+  color: var(--dr-link);
+  border-bottom-color: var(--dr-link);
+  font-weight: 700;
+}
+
+/* --- 警告帯（round5: 旧dr-warning。空なら高さ0） --- */
+.dr-warning-strip {
+  padding: 8px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dr-warning);
+  background: var(--dr-warning-bg);
+  border-bottom: 1px solid var(--dr-border-weak);
+  flex: 0 0 auto;
+}
+
+.dr-warning-strip:empty {
+  display: none;
+}
+
+/* --- ステージ（図面描画領域） --- */
+.dr-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  background: var(--dr-stage-bg);
+  overflow: hidden;
+  /* round2 機能D: ホイール/ドラッグでズーム・パンするため、stage自身がポインタ操作を受ける */
+  touch-action: none;
+}
+
+.dr-diagram {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* round2 機能D: mxGraphのtooltip等のマウス処理を殺し、stage上のwheel/dragを確実に受ける
+     （本アプリの機能はSVGへのマウス操作に依存していないため安全）。 */
+  pointer-events: none;
+}
+
+/* round4: 非アクティブシートの.dr-diagramを退避する。display:noneはvendorのwindow resize
+   リスナがoffsetWidth=0のcontainerで発火する恐れがあるため禁止（レイアウトは維持して隠す）。
+   round13バグ修正: 当初のvisibility:hiddenは「継承プロパティ」のため、mxGraphがセル<g>へ
+   インラインで書くstyle="visibility:visible"に子孫側で上書きされ、旧シートのSVG図形だけが
+   残るゴーストが出た（ラベルdivは明示visibilityを持たず正しく消える非対称が裏付け）。
+   opacityは子孫が親を超えられない（非継承・合成）ため確実にサブツリー全体を不可視化できる。
+   ベンダーDOMを隠すときは継承依存のvisibilityを使わないこと。transitionも付けないこと
+   （切替瞬間に旧シートが半透明で映り込むため）。 */
+.dr-diagram.dr-sheet-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dr-overlay,
+.dr-scene-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* round4 機能A: ノードクリックでヒットする領域のカーソル */
+.dr-stage.dr-node-hover {
+  cursor: pointer;
+}
+
+/* --- ズーム操作（round2 機能D） --- */
+
+.dr-zoom-group {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--dr-border-strong);
+  border-radius: var(--dr-radius-ctrl);
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+.dr-zoom-group .dr-btn {
+  border: none;
+  border-radius: 0;
+  background: var(--dr-surface);
+  color: var(--dr-text-sub);
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  font-size: 14px;
+}
+
+.dr-zoom-group .dr-btn:not(:last-child) {
+  border-right: 1px solid var(--dr-border-weak);
+}
+
+.dr-zoom-group .dr-btn:hover {
+  background: var(--dr-bg);
+}
+
+.dr-zoom-reset-btn {
+  min-width: 48px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--dr-text);
+  cursor: default;
+}
+
+/* round11 要望5: 「全体表示」ボタン（ズーム群の末尾に追加。:not(:last-child)の境界線は自動処理） */
+.dr-zoom-fit-btn {
+  min-width: 44px;
+  font-size: 12px;
+}
+
+/* --- カードフッタ（round5: 旧player-bar。再生/シーク/速度/GIF書き出し） --- */
+
+.dr-card-footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: var(--dr-pad-card);
+  border-top: 1px solid var(--dr-border-weak);
+  background: var(--dr-surface-sub);
+  flex: 0 0 auto;
+}
+
+.dr-btn-icon {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--dr-accent-hover);
+  background: var(--dr-accent);
+  color: var(--dr-accent-text);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dr-btn-icon:hover {
+  background: var(--dr-accent-hover);
+}
+
+.dr-seekbar {
+  flex: 1;
+  position: relative;
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.dr-seekbar:focus-visible {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 4px;
+}
+
+.dr-seekbar-track {
+  position: relative;
+  height: 6px;
+  border-radius: var(--dr-radius-ctrl);
+  background: var(--dr-border);
+  touch-action: none;
+}
+
+.dr-seekbar-fill {
+  position: absolute;
+  inset: 0;
+  width: 0%;
+  border-radius: var(--dr-radius-ctrl);
+  background: var(--dr-link);
+  pointer-events: none;
+}
+
+.dr-seekbar-ticks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.dr-seekbar-tick {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 12px;
+  background: color-mix(in srgb, var(--dr-text) 30%, transparent);
+  transform: translateX(-1px);
+  pointer-events: auto;
+  cursor: help;
+}
+
+.dr-seekbar-tick[data-tooltip]:hover::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--dr-tooltip-bg);
+  color: var(--dr-tooltip-text);
+  font-size: 11px;
+  white-space: nowrap;
+  padding: 4px 8px;
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.dr-seekbar-thumb {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--dr-surface);
+  border: 2px solid var(--dr-link);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.dr-speed-group {
+  display: flex;
+  flex: 0 0 auto;
+  border: 1px solid var(--dr-border-strong);
+  border-radius: var(--dr-radius-ctrl);
+  overflow: hidden;
+}
+
+.dr-speed-btn {
+  font-family: inherit;
+  border: none;
+  background: var(--dr-surface);
+  color: var(--dr-text-sub);
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dr-speed-btn:not(:last-child) {
+  border-right: 1px solid var(--dr-border-weak);
+}
+
+.dr-speed-btn:hover {
+  background: var(--dr-bg);
+}
+
+.dr-speed-btn[aria-pressed='true'] {
+  background: var(--dr-seg-active);
+  color: #fff;
+}
+
+/* round4: トラフィック数スライダー（.dr-traffic-*）は撤去し、レーン別設定行へ移行した。 */
+
+/* --- 経路編集サイドバー（round2 機能A→round3 全面改訂→round4 全面改訂→round5 ライト化） --- */
+
+.dr-route-panel {
+  position: relative;
+  flex: 0 0 320px;
+  width: 320px;
+  padding-left: 12px; /* round14: 左辺常設ハンドル(.dr-route-toggle)の分の余白 */
+  /* round5: スクロールは.dr-route-panel-content側のみが持つ（ヘッダを固定表示するため）。
+     ここにもoverflow-y:autoを重ねると入れ子スクロールコンテナになり、
+     scrollHeightの計算が壊れて内容が消えたように見える不具合を引き起こす（実機で確認済み）。 */
+  overflow: hidden;
+  border-radius: var(--dr-radius-card);
+  background: var(--dr-surface);
+  border: 1px solid var(--dr-border);
+  box-shadow: var(--dr-shadow-card);
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  color: var(--dr-text);
+  transition: flex-basis 0.15s ease, width 0.15s ease, padding 0.15s ease;
+}
+
+/* round3: 折りたたみは完全非表示ではなく縦28px帯へ縮む（round14: 帯全体がトグルボタンになる） */
+.dr-route-panel-collapsed {
+  flex-basis: 28px;
+  width: 28px;
+  padding-left: 0;
+}
+
+.dr-route-panel-collapsed .dr-route-panel-header,
+.dr-route-panel-collapsed .dr-route-panel-content {
+  display: none;
+}
+
+/* round14: サイドバー draw.io 風リデザイン。開閉トグルを1本のボタン(.dr-route-toggle)へ統合し、
+   開時=パネル左辺の常設12pxハンドル、閉時=28px帯全体がボタンで縦書き「経路編集」タブになる
+   （draw.io Formatパネルの境界矢印相当。トグルのたびにボタン要素が切り替わっていた旧実装の
+   フォーカス消失問題も解消する）。 */
+.dr-route-toggle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0;
+  border: none;
+  border-right: 1px solid var(--dr-border-weak);
+  background: var(--dr-surface-sub);
+  color: var(--dr-text-muted);
+  cursor: pointer;
+  font-size: 12px;
+  transition: background-color 0.1s ease;
+  z-index: 2;
+}
+
+.dr-route-toggle:hover {
+  background: var(--dr-bg);
+  color: var(--dr-text);
+}
+
+.dr-route-toggle:focus-visible {
+  outline: 2px solid var(--dr-link);
+  outline-offset: -2px; /* rootがoverflow:hiddenなので内側に描く */
+}
+
+.dr-route-toggle-label {
+  display: none;
+}
+
+.dr-route-panel-collapsed .dr-route-toggle {
+  width: 100%;
+  border-right: none;
+  justify-content: flex-start;
+  padding-top: 12px;
+}
+
+.dr-route-panel-collapsed .dr-route-toggle-label {
+  display: block;
+  writing-mode: vertical-rl;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  color: var(--dr-text-sub);
+}
+
+.dr-route-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--dr-border-weak);
+}
+
+.dr-route-panel-heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--dr-text);
+  margin-right: auto;
+}
+
+.dr-route-panel-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+  padding: 14px 16px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.dr-route-empty-notice {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--dr-radius-card);
+  background: var(--dr-warning-bg);
+  border: 1px solid var(--dr-warning-border);
+  color: var(--dr-warning);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* round4: アコーディオンの開閉トグルボタン（除外ノード・分岐スイッチ・レーン見出しの見出し兼用） */
+.dr-route-section-toggle {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  color: var(--dr-text-sub);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  padding: 4px 2px;
+  margin: 0 0 8px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.dr-route-section-toggle:hover {
+  color: var(--dr-text);
+  background: var(--dr-bg);
+}
+
+.dr-route-section-toggle:focus-visible {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 2px;
+}
+
+/* round4 機能A: 除外ノードセクション */
+.dr-route-excluded-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dr-route-excluded-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--dr-radius-card);
+  background: var(--dr-surface);
+  border: 1px solid var(--dr-border-weak);
+  border-left: 3px solid var(--dr-danger);
+}
+
+.dr-route-excluded-name {
+  font-size: 12px;
+  overflow-wrap: break-word;
+  color: var(--dr-text);
+}
+
+.dr-route-excluded-restore-btn {
+  flex: 0 0 auto;
+  padding: 4px 12px;
+  font-size: 11px;
+}
+
+/* round4: ノード選択・除外復帰に連動したサイドバー項目のハイライト */
+.dr-sync-highlight {
+  animation: dr-sync-highlight-fade 1.2s ease-out;
+}
+
+@keyframes dr-sync-highlight-fade {
+  0% {
+    box-shadow: 0 0 0 2px var(--dr-link);
+    background: rgba(9, 114, 211, 0.14);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(9, 114, 211, 0);
+    background: transparent;
+  }
+}
+
+/* round5 機能Y①: ノード選択に接続するレーンのセクション色ハイライト（複数可） */
+.dr-route-lane.dr-lane-node-highlight {
+  box-shadow: 0 0 0 2px var(--dr-lane-color, var(--dr-link));
+  background: color-mix(in srgb, var(--dr-lane-color, var(--dr-link)) 8%, var(--dr-surface));
+}
+
+/* round5: 分岐スイッチ・ノードポップオーバー共通だった「セグメント風ピル」ラジオ群
+   （round5補足でノード⇔レーン連動と合わせてAWSコンソール風に統一。ネイティブ<input type=radio>を
+   視覚的に隠し、ラベル自体をセグメントの1コマとして描く。role=radiogroup配下のフォーカス移動・
+   スクリーンリーダー読み上げは標準のラジオ挙動のまま保たれる。
+   round13: 分岐スイッチ本体（サイドバー）は廃止。以下.dr-branch-group/.dr-branch-optionは
+   NodePopoverの「分岐の流し方」ラジオが引き続き使用中のため残す）。 */
+.dr-branch-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dr-branch-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid var(--dr-border-strong);
+  border-radius: var(--dr-radius-pill);
+  background: var(--dr-surface);
+  color: var(--dr-text-sub);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.dr-branch-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.dr-branch-option:hover {
+  border-color: var(--dr-link);
+  color: var(--dr-text);
+}
+
+.dr-branch-option:has(input:checked) {
+  background: var(--dr-seg-active);
+  border-color: var(--dr-seg-active);
+  color: #fff;
+}
+
+.dr-branch-option:has(input:focus-visible) {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 2px;
+}
+
+/* round3 機能5: レーン */
+.dr-route-lanes-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dr-route-lane {
+  border-radius: var(--dr-radius-card);
+  background: var(--dr-surface);
+  border: 1px solid var(--dr-border-weak);
+  border-left: 3px solid var(--dr-lane-color, var(--dr-accent));
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: box-shadow 0.15s, background 0.15s;
+}
+
+.dr-route-lane-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* round4: レーンの開閉トグル・折りたたみ時サマリ */
+.dr-route-lane-toggle-btn {
+  flex: 0 0 auto;
+  border: none;
+  background: transparent;
+  color: var(--dr-text-sub);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 2px;
+  border-radius: 4px;
+}
+
+.dr-route-lane-toggle-btn:hover {
+  color: var(--dr-text);
+}
+
+.dr-route-lane-toggle-btn:focus-visible {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 2px;
+}
+
+.dr-route-lane-summary {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--dr-text-muted);
+  white-space: nowrap;
+}
+
+.dr-route-lane-collapsed {
+  padding-bottom: 8px;
+}
+
+.dr-route-lane-bar {
+  flex: 0 0 auto;
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+}
+
+.dr-route-lane-name-wrap {
+  flex: 1 1 auto;
+  min-width: 40px;
+}
+
+.dr-route-lane-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dr-text);
+  overflow-wrap: break-word;
+}
+
+.dr-route-lane-name-input {
+  width: 100%;
+  border-radius: var(--dr-radius-ctrl);
+  border: 1px solid var(--dr-link);
+  background: var(--dr-surface);
+  color: var(--dr-text);
+  padding: 2px 6px;
+  font-size: 13px;
+}
+
+.dr-route-lane-icon-btn {
+  flex: 0 0 auto;
+  border: none;
+  background: transparent;
+  color: var(--dr-text-sub);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.dr-route-lane-icon-btn:hover {
+  color: var(--dr-text);
+  background: var(--dr-bg);
+}
+
+.dr-route-lane-icon-btn:focus-visible {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 2px;
+}
+
+/* round4: レーン設定行（キャラタイル/速度/トラフィック数）。round5でキャラをアイコンタイル化 */
+.dr-route-lane-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0 4px;
+  border-top: 1px solid var(--dr-border-weak);
+}
+
+.dr-route-lane-char-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 100%;
+}
+
+.dr-route-lane-char-label,
+.dr-route-lane-speed-label {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dr-text-sub);
+}
+
+.dr-route-edge-action-select,
+.dr-lane-speed-select {
+  font-family: inherit;
+  border-radius: var(--dr-radius-ctrl);
+  border: 1px solid var(--dr-border-strong);
+  background: var(--dr-surface);
+  color: var(--dr-text);
+  font-size: 11px;
+  padding: 3px 4px;
+  max-width: 100px;
+}
+
+/* round5: 共有レーンコントロール（ui/laneControls.ts。RoutePanel/NodePopover共通） */
+.dr-lane-stepper {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dr-lane-stepper-btn {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--dr-radius-ctrl);
+  border: 1px solid var(--dr-border-strong);
+  background: var(--dr-surface);
+  color: var(--dr-text);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.dr-lane-stepper-btn:hover {
+  background: var(--dr-bg);
+}
+
+.dr-lane-stepper-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.dr-lane-stepper-value {
+  min-width: 1.4em;
+  text-align: center;
+  font-size: 12px;
+  color: var(--dr-text);
+}
+
+/* round14: レーン設定行のトラフィック数ステッパー＋追従/上書き表示のグループ */
+.dr-route-lane-traffic-group {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dr-route-lane-traffic-follow {
+  font-size: 10px;
+  color: var(--dr-text-muted);
+  white-space: nowrap;
+}
+
+.dr-route-lane-traffic-revert {
+  font-family: inherit;
+  font-size: 10px;
+  color: var(--dr-link);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: underline;
+}
+
+.dr-route-lane-traffic-revert:hover {
+  color: var(--dr-text);
+}
+
+.dr-route-add-lane-btn {
+  align-self: flex-start;
+  font-size: 12px;
+  padding: 6px 14px;
+}
+
+.dr-route-lane-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 8px;
+}
+
+.dr-route-lane-placeholder {
+  margin: 0;
+  padding: 10px 8px;
+  border: 1px dashed var(--dr-border-strong);
+  border-radius: var(--dr-radius-card);
+  text-align: center;
+  color: var(--dr-text-muted);
+  font-size: 11px;
+}
+
+/* --- エッジ行（round5: モックのカード行デザイン） --- */
+
+.dr-route-edge-row {
+  display: flex;
+  flex-direction: column;
+  background: var(--dr-surface);
+  border: 1px solid var(--dr-border);
+  border-radius: var(--dr-radius-card);
+  padding: 9px 10px;
+}
+
+.dr-route-edge-row:hover,
+.dr-route-edge-row:focus-within {
+  border-color: var(--dr-link);
+}
+
+.dr-route-edge-row[data-status='disabled'] {
+  background: var(--dr-surface-sub);
+  border-color: var(--dr-border-weak);
+}
+
+.dr-route-edge-row[data-status='disabled'] .dr-route-edge-badge {
+  opacity: 0.6;
+}
+
+.dr-route-edge-row.dr-dragging {
+  opacity: 0.35;
+}
+
+.dr-route-edge-row-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.dr-route-drag-handle {
+  flex: 0 0 auto;
+  border: none;
+  background: transparent;
+  color: var(--dr-text-muted);
+  cursor: grab;
+  font-size: 13px;
+  padding: 2px 2px;
+  border-radius: 4px;
+  touch-action: none;
+  margin-top: 1px;
+}
+
+.dr-route-drag-handle:hover {
+  color: var(--dr-text);
+}
+
+.dr-route-drag-handle:focus-visible {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 2px;
+  color: var(--dr-text);
+}
+
+.dr-drop-indicator {
+  height: 3px;
+  margin: 1px 0;
+  border-radius: 2px;
+  background: var(--dr-link);
+  box-shadow: 0 0 6px rgba(9, 114, 211, 0.6);
+}
+
+.dr-route-edge-badge {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  margin-top: 1px;
+}
+
+.dr-route-edge-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.dr-route-edge-label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dr-text);
+  overflow-wrap: break-word;
+}
+
+.dr-route-edge-connection {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--dr-text-muted);
+  overflow-wrap: break-word;
+}
+
+.dr-route-edge-status {
+  margin: 2px 0 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dr-danger);
+}
+
+.dr-route-edge-checkbox-label {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.dr-route-edge-checkbox-label input {
+  accent-color: var(--dr-link);
+}
+
+/* round4 機能A: ノード除外由来の禁止（checkbox無効化）カーソル表示 */
+.dr-route-edge-checkbox-label:has(input:disabled) {
+  cursor: help;
+}
+
+.dr-route-edge-state-on {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dr-success);
+  white-space: nowrap;
+}
+
+.dr-route-edge-state-off {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dr-text-muted);
+  white-space: nowrap;
+}
+
+.dr-route-edge-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--dr-border-weak);
+}
+
+.dr-route-edge-actions-label {
+  font-size: 11px;
+  color: var(--dr-text-sub);
+  white-space: nowrap;
+}
+
+/* --- 共通ミニアイコンタイル（round5 機能A: キャラ選択のアイコンタイル化。ui/charTile.ts） --- */
+
+.dr-icon-tile-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.dr-icon-tile {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: var(--dr-radius-card);
+  border: 1px solid var(--dr-border);
+  background: var(--dr-surface);
+  color: var(--dr-text-sub);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 15px;
+}
+
+.dr-icon-tile canvas {
+  display: block;
+}
+
+.dr-icon-tile:hover {
+  border-color: var(--dr-link);
+}
+
+.dr-icon-tile[aria-pressed='true'] {
+  border: 2px solid var(--dr-link);
+  background: var(--dr-selected-bg);
+}
+
+.dr-icon-tile:focus-visible {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 2px;
+}
+
+.dr-icon-tile-sm {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+
+.dr-icon-tile-text {
+  font-size: 10px;
+  font-weight: 700;
+  color: inherit;
+}
+
+.dr-icon-tile-sm .dr-icon-tile-text {
+  font-size: 8px;
+}
+
+.dr-icon-tile-upload {
+  border: 1px dashed var(--dr-border-strong);
+  color: var(--dr-text-muted);
+  font-size: 20px;
+}
+
+.dr-icon-tile-upload:hover {
+  border-color: var(--dr-link);
+  color: var(--dr-link);
+}
+
+.dr-icon-tile-upload input[type='file'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* --- キャラクター選択パレット（round13: キャンバスカードヘッダへ移設。旧charBar・
+   サイドバーextraSection/フッタはいずれも廃止） --- */
+
+.dr-char-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.dr-char-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--dr-danger);
+}
+
+/* --- ノードポップオーバー（round4 機能A→round5 ライト化・スクロール対応） --- */
+
+.dr-node-popover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 20;
+  width: 280px;
+  max-height: min(400px, calc(100% - 16px));
+  overflow-y: auto;
+  border-radius: var(--dr-radius-card);
+  background: var(--dr-surface);
+  border: 1px solid var(--dr-border);
+  box-shadow: var(--dr-shadow-popover);
+  font-size: 12px;
+  color: var(--dr-text);
+}
+
+.dr-node-popover-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--dr-surface);
+  border-bottom: 1px solid var(--dr-border-weak);
+}
+
+.dr-node-popover-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 12px;
+}
+
+.dr-node-popover-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dr-text);
+  overflow-wrap: break-word;
+}
+
+.dr-node-popover-close-btn {
+  flex: 0 0 auto;
+  border: none;
+  background: transparent;
+  color: var(--dr-text-sub);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.dr-node-popover-close-btn:hover {
+  color: var(--dr-text);
+  background: var(--dr-bg);
+}
+
+.dr-node-popover-close-btn:focus-visible {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 2px;
+}
+
+.dr-node-popover-branch {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dr-node-popover-branch-heading {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dr-text-sub);
+}
+
+.dr-node-popover-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--dr-warning);
+  line-height: 1.4;
+}
+
+/* round7: トラフィック制御盤（接続エッジのインバウンド/アウトバウンド編集）。
+   AWSセキュリティグループのルール表と同じ語彙・トーンで、dr-route-edge-rowの
+   カードデザインを踏襲する（白カード内の区切り線スタイル）。 */
+.dr-popover-traffic {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dr-popover-traffic-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--dr-border-weak);
+}
+
+.dr-popover-traffic-group:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.dr-popover-traffic-heading {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dr-text-sub);
+}
+
+.dr-popover-traffic-hint {
+  margin: 0;
+  font-size: 10px;
+  color: var(--dr-text-muted);
+  line-height: 1.4;
+}
+
+.dr-popover-traffic-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--dr-surface-sub);
+  border: 1px solid var(--dr-border-weak);
+  border-radius: var(--dr-radius-card);
+  padding: 7px 8px;
+}
+
+.dr-popover-traffic-row-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dr-popover-traffic-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dr-lane-color, var(--dr-accent));
+}
+
+.dr-popover-traffic-dot-none {
+  background: var(--dr-border-strong);
+}
+
+.dr-popover-traffic-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dr-text);
+  overflow-wrap: break-word;
+}
+
+.dr-popover-traffic-row-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-left: 14px;
+}
+
+.dr-popover-traffic-connection {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 10px;
+  color: var(--dr-text-muted);
+  overflow-wrap: break-word;
+}
+
+/* --- トースト通知（round5 ライト化） --- */
+
+.dr-toast-region {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(360px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.dr-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--dr-radius-card);
+  background: var(--dr-surface);
+  border: 1px solid var(--dr-border);
+  border-left-width: 3px;
+  box-shadow: var(--dr-shadow-popover);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--dr-text);
+  pointer-events: auto;
+  animation: dr-toast-in 0.15s ease-out;
+}
+
+@keyframes dr-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.dr-toast-info {
+  border-left-color: var(--dr-link);
+}
+
+.dr-toast-warning {
+  border-left-color: var(--dr-warning);
+}
+
+.dr-toast-error {
+  border-left-color: var(--dr-danger);
+}
+
+.dr-toast-text {
+  flex: 1;
+  white-space: pre-line;
+}
+
+.dr-toast-close {
+  flex: 0 0 auto;
+  border: none;
+  background: transparent;
+  color: var(--dr-text-sub);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.dr-toast-close:hover {
+  color: var(--dr-text);
+}
+
+.dr-toast-close:focus-visible {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 2px;
+}
+
+/* --- GIF書き出しダイアログ（round5 ライト化） --- */
+
+.dr-export-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(22, 25, 31, 0.5);
+}
+
+.dr-export-dialog {
+  width: min(420px, calc(100vw - 40px));
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  border-radius: 14px;
+  padding: 20px;
+  background: var(--dr-surface);
+  border: 1px solid var(--dr-border);
+  box-shadow: var(--dr-shadow-popover);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dr-export-heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--dr-text);
+}
+
+.dr-export-label {
+  margin: 8px 0 4px;
+  font-size: 12px;
+  color: var(--dr-text-sub);
+}
+
+.dr-export-btn-group {
+  display: flex;
+  gap: 0;
+  border: 1px solid var(--dr-border-strong);
+  border-radius: var(--dr-radius-ctrl);
+  overflow: hidden;
+  width: fit-content;
+}
+
+.dr-export-btn-group .dr-speed-btn:not(:last-child) {
+  border-right: 1px solid var(--dr-border-weak);
+}
+
+.dr-export-autofit {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--dr-warning);
+  line-height: 1.5;
+}
+
+.dr-export-large-notice {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--dr-warning);
+  line-height: 1.5;
+}
+
+.dr-export-large-notice:empty {
+  margin: 0;
+}
+
+.dr-export-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.dr-export-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dr-export-progress-label {
+  margin: 0;
+  font-size: 12px;
+  color: var(--dr-text-sub);
+}
+
+.dr-export-progress-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--dr-border);
+  overflow: hidden;
+}
+
+.dr-export-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--dr-link);
+  transition: width 0.15s linear;
+}
+
+.dr-export-result {
+  margin: 0;
+  font-size: 13px;
+  color: var(--dr-success);
+}
+
+.dr-export-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--dr-danger);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* === EdgePopover（round10: エッジ直接編集 + サイドバー刷新。統合設計書§2.2） === */
+
+/* round10: キャンバス上のエッジクリックでヒットする領域のカーソル（dr-node-hoverと対） */
+.dr-stage.dr-edge-hover {
+  cursor: pointer;
+}
+
+.dr-edge-popover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 20;
+  width: 280px;
+  max-height: min(420px, calc(100% - 16px));
+  overflow-y: auto;
+  border-radius: var(--dr-radius-card);
+  background: var(--dr-surface);
+  border: 1px solid var(--dr-border);
+  box-shadow: var(--dr-shadow-popover);
+  font-size: 12px;
+  color: var(--dr-text);
+}
+
+.dr-edge-popover-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--dr-surface);
+  border-bottom: 1px solid var(--dr-border-weak);
+}
+
+.dr-edge-popover-lane-bar {
+  flex: 0 0 auto;
+  width: 4px;
+  height: 18px;
+  margin-top: 2px;
+  border-radius: 2px;
+  background: var(--dr-lane-color, var(--dr-accent));
+}
+
+.dr-edge-popover-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dr-text);
+  overflow-wrap: break-word;
+}
+
+.dr-edge-popover-close-btn {
+  flex: 0 0 auto;
+  border: none;
+  background: transparent;
+  color: var(--dr-text-sub);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.dr-edge-popover-close-btn:hover {
+  color: var(--dr-text);
+  background: var(--dr-bg);
+}
+
+.dr-edge-popover-close-btn:focus-visible {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 2px;
+}
+
+.dr-edge-popover-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 12px;
+}
+
+.dr-edge-popover-connection {
+  margin: 0;
+  font-size: 11px;
+  color: var(--dr-text-muted);
+  overflow-wrap: break-word;
+}
+
+.dr-edge-popover-subheading {
+  margin: 0;
+  font-size: 11px;
+  color: var(--dr-text-sub);
+}
+
+.dr-edge-popover-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dr-edge-popover-section + .dr-edge-popover-section {
+  padding-top: 8px;
+  border-top: 1px solid var(--dr-border-weak);
+}
+
+.dr-edge-popover-section-heading {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dr-text-sub);
+}
+
+.dr-edge-popover-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--dr-text);
+}
+
+.dr-edge-popover-toggle-row input {
+  accent-color: var(--dr-link);
+}
+
+.dr-edge-popover-toggle-row:has(input:disabled) {
+  cursor: help;
+  color: var(--dr-text-muted);
+}
+
+.dr-edge-popover-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--dr-warning);
+  line-height: 1.4;
+}
+
+.dr-edge-popover-link-btn {
+  align-self: flex-start;
+  border: none;
+  background: transparent;
+  color: var(--dr-link);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 0;
+}
+
+.dr-edge-popover-link-btn:hover {
+  text-decoration: underline;
+}
+
+.dr-edge-popover-link-btn:focus-visible {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 2px;
+}
+
+.dr-edge-popover-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* round10: レーン所属チップ（EdgePopover専用。dr-branch-optionと似たピル形状だが
+   ラジオ群ではなく個別のボタン群のため別クラスとして新設する） */
+.dr-lane-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid var(--dr-border-strong);
+  border-radius: var(--dr-radius-pill);
+  background: var(--dr-surface);
+  color: var(--dr-text-sub);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.dr-lane-chip:hover:not(:disabled) {
+  border-color: var(--dr-link);
+  color: var(--dr-text);
+}
+
+.dr-lane-chip:focus-visible {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 2px;
+}
+
+.dr-lane-chip:disabled {
+  cursor: default;
+}
+
+.dr-lane-chip-current {
+  background: var(--dr-seg-active);
+  border-color: var(--dr-seg-active);
+  color: #fff;
+}
+
+.dr-lane-chip-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dr-lane-color, var(--dr-accent));
+}
+
+.dr-lane-chip-add {
+  border-style: dashed;
+}
+
+/* round10: エッジ内順序ステッパー（レーン内順序の±移動。dr-lane-stepperと似た見た目だが
+   トラフィック数ステッパーとは意味論が異なるため別クラスとして新設する） */
+.dr-order-stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dr-order-stepper-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dr-text-sub);
+}
+
+.dr-order-stepper-btn {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: var(--dr-radius-ctrl);
+  border: 1px solid var(--dr-border-strong);
+  background: var(--dr-surface);
+  color: var(--dr-text);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dr-order-stepper-btn:hover:not(:disabled) {
+  background: var(--dr-bg);
+}
+
+.dr-order-stepper-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.dr-order-stepper-value {
+  min-width: 3.2em;
+  text-align: center;
+  font-size: 12px;
+  color: var(--dr-text);
+}
+
+.dr-edge-popover-nav {
+  display: flex;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--dr-border-weak);
+}
+
+.dr-edge-popover-nav-btn {
+  flex: 1;
+  border: 1px solid var(--dr-border-strong);
+  border-radius: var(--dr-radius-ctrl);
+  background: var(--dr-surface);
+  color: var(--dr-text-sub);
+  font-size: 11px;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+
+.dr-edge-popover-nav-btn:hover:not(:disabled) {
+  border-color: var(--dr-link);
+  color: var(--dr-text);
+}
+
+.dr-edge-popover-nav-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* round10: NodePopoverトラフィック行の「詳細」ミニリンク（EdgePopoverへジャンプ）。
+   EdgePopover機能の一部としてこのブロックに同梱する（nodePopover.ts側の追加はリンク1つのみのため）。 */
+.dr-popover-traffic-detail-link {
+  flex: 0 0 auto;
+  border: none;
+  background: transparent;
+  color: var(--dr-link);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.dr-popover-traffic-detail-link:hover {
+  background: var(--dr-bg);
+  text-decoration: underline;
+}
+
+.dr-popover-traffic-detail-link:focus-visible {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 2px;
+}
+
+/* === RoutePanel v2（round10: サイドバー刷新。統合設計書§2.3 / round13: フッタ・分岐スイッチ廃止で更新） === */
+/* 役割: サマリー行（固定・「有効N/M本 · レーンN · 分岐N」の1行のみ。無経路警告もここへ昇格）と、
+   除外ノードをチップ化したヘッダ＋スクロール本文で構成する。round13でCharPicker（既定キャラ選択）の
+   受け皿だったフッタ（extraSection）はキャンバスカードヘッダへ移設して廃止し、分岐スイッチ
+   セクション（1行select群）も全廃して分岐点の編集はキャンバス上のNodePopover「分岐の流し方」
+   ラジオへ一本化した（見る＝キャンバス常時バッジ、編集する＝NodePopover。統合実装指示書§Phase 2）。
+   エッジ行は約30pxの1行カードへ圧縮する。主要クラス名（dr-route-panel系、dr-route-panel-header、
+   dr-route-panel-content、dr-route-lane系、dr-route-edge-row、data-edge-id、data-lane-section、
+   dr-sync-highlight等）は温存し、このブロックが新設要素のスタイルと、行内部レイアウトの上書き
+   （後勝ち）を定義する。round5ブロックの構造そのものは変更しない（一部プロパティを本ブロックで
+   上書きするのみ）。 */
+
+/* --- サマリー行（新設・固定表示。無経路警告もここへ昇格） --- */
+.dr-route-summary {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--dr-border-weak);
+  background: var(--dr-surface-sub);
+}
+
+.dr-route-summary-stats {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dr-text-sub);
+}
+
+.dr-route-summary-warning {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dr-warning);
+  line-height: 1.4;
+}
+
+/* 折りたたみ時（縦28px帯）はサマリー行も非表示にする（round13: フッタ廃止によりセレクタから
+   .dr-route-panel-footerを除去） */
+.dr-route-panel-collapsed .dr-route-summary {
+  display: none;
+}
+
+/* --- 除外ノードチップ（round10: 一覧アイテムからチップへ。本体クリック=onSelectNode、✕=復帰） --- */
+.dr-route-excluded-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dr-route-excluded-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--dr-border-weak);
+  border-left: 3px solid var(--dr-danger);
+  border-radius: var(--dr-radius-pill);
+  background: var(--dr-surface);
+}
+
+.dr-route-excluded-chip-name {
+  border: none;
+  background: transparent;
+  color: var(--dr-text);
+  font-size: 11px;
+  padding: 4px 6px;
+  cursor: pointer;
+  border-radius: var(--dr-radius-pill);
+}
+
+.dr-route-excluded-chip-name:hover {
+  color: var(--dr-link);
+}
+
+.dr-route-excluded-chip-remove {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--dr-text-muted);
+  font-size: 11px;
+  cursor: pointer;
+  border-radius: 50%;
+}
+
+.dr-route-excluded-chip-remove:hover {
+  background: var(--dr-bg);
+  color: var(--dr-danger);
+}
+
+.dr-route-excluded-chip-name:focus-visible,
+.dr-route-excluded-chip-remove:focus-visible {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 2px;
+}
+
+/* --- レーンヘッダ32px・全体クリック開閉（round10） --- */
+.dr-route-lane-header {
+  min-height: 32px;
+  cursor: pointer;
+}
+
+/* round10: ✎リネーム/×削除の24px化（round5は素のテキストボタンだった） */
+.dr-route-lane-icon-btn {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 13px;
+}
+
+/* --- エッジ行（round10: 約30pxの1行へ圧縮。round5のカード2段デザインを上書きする） --- */
+.dr-route-edge-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  min-height: 30px;
+  cursor: pointer;
+}
+
+.dr-route-edge-row-handle {
+  flex: 0 0 auto;
+  border: none;
+  background: transparent;
+  color: var(--dr-text-muted);
+  cursor: grab;
+  font-size: 12px;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  touch-action: none;
+  padding: 0;
+}
+
+.dr-route-edge-row-handle:hover {
+  color: var(--dr-text);
+}
+
+.dr-route-edge-row-handle:focus-visible {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 2px;
+  color: var(--dr-text);
+}
+
+.dr-route-edge-row-badge {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.dr-route-edge-row-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--dr-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dr-route-edge-row[data-status='disabled'] .dr-route-edge-row-label {
+  color: var(--dr-text-muted);
+}
+
+.dr-route-edge-row[data-status='disabled'] .dr-route-edge-row-badge {
+  opacity: 0.6;
+}
+
+.dr-route-edge-row-chip {
+  flex: 0 0 auto;
+  min-width: 16px;
+  padding: 1px 5px;
+  border-radius: var(--dr-radius-pill);
+  background: var(--dr-bg);
+  border: 1px solid var(--dr-border-weak);
+  color: var(--dr-text-sub);
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.dr-route-edge-row-status-dot {
+  flex: 0 0 auto;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.dr-route-edge-row-status-dot.dr-route-edge-row-state-on {
+  color: var(--dr-success);
+}
+
+.dr-route-edge-row-status-dot.dr-route-edge-row-state-off {
+  color: var(--dr-text-muted);
+}
+
+.dr-route-edge-row-checkbox {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+}
+
+.dr-route-edge-row-checkbox input {
+  accent-color: var(--dr-link);
+}
+
+.dr-route-edge-row-checkbox:has(input:disabled) {
+  cursor: help;
+}
+
+/* --- 既定キャラのヘッダトリガー（round13: サムネ＋名前＋▾の横並びボタン。.dr-btn系に揃える） --- */
+.dr-char-picker-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  border: 1px solid var(--dr-border);
+  border-radius: var(--dr-radius-card);
+  background: var(--dr-surface);
+  color: var(--dr-text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dr-char-picker-trigger:hover {
+  background: var(--dr-bg);
+}
+
+.dr-char-picker-trigger:focus-visible {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 2px;
+}
+
+.dr-char-picker-summary-thumb {
+  flex: 0 0 auto;
+  cursor: default;
+}
+
+.dr-char-picker-summary-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 8em;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dr-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dr-char-picker-caret {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--dr-text-muted);
+}
+
+/* round13: 下開きドロップダウンパネル（トリガー基準の絶対配置。stage内ポップオーバー20より
+   上・トースト100/ダイアログ200より下のz-index）。hidden時は[hidden]{display:none !important}
+   （theme.css既存ルール）が優先されるため、ここでdisplay:flexを与えても問題ない。 */
+.dr-char-picker-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 280px;
+  max-width: calc(100vw - 48px);
+  z-index: 30;
+  background: var(--dr-surface);
+  border: 1px solid var(--dr-border);
+  border-radius: var(--dr-radius-card);
+  box-shadow: var(--dr-shadow-popover);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* === round11 header === */
+/* 要望5: キャンバスカードヘッダの「1周 X.X秒」チップ（プレビュー1周の長さ表示） */
+.dr-header-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.dr-header-stat-label {
+  color: var(--dr-text-muted);
+}
+
+.dr-header-stat-value {
+  font-weight: 600;
+  color: var(--dr-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.dr-header-stat[hidden] {
+  display: none;
+}
+
+/* === round14 header actor count === */
+/* ヘッダの「全体のキャラ数」コントロール（charPickerDividerの直後・キャラ選択の右隣）。
+   ラベルは.dr-card-header-checkboxと同じフォントサイズ・色感で揃え、中身のステッパー本体は
+   既存.dr-lane-stepper（サイドバーと共通実装）をそのまま使う。 */
+.dr-header-actor-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.dr-header-actor-count-label {
+  color: var(--dr-text);
+}
+
+/* === round12 marquee === */
+/* 範囲選択（マーキー選択）→まとめて新レーン（round12計画書§5 Phase2）。
+   ヘッダの範囲選択トグルボタン・ステージのマーキーカーソル・SelectionBar（フローティング
+   操作バー）をここへ追加する。SelectionBarはEdgePopoverの構造クラス（dr-edge-popover-section/
+   -section-heading/-chip-row）とdr-lane-chipをそのまま流用し（round10資産を再利用する方針）、
+   バー本体・ヘッダ・件数表示・閉じるボタン・本体パディングのみ専用クラスとして新設する。 */
+
+/* round12: マーキードラッグ中のカーソル。.dr-stage.dr-edge-hover（L1748付近）より後に定義する
+   （同特異度なので後勝ち。main.ts側がホバー系クラスをJSで明示的に外す設計のため、この定義順は
+   実質的な保険にとどまる）。 */
+.dr-stage.dr-marquee-mode,
+.dr-stage.dr-marquee-dragging {
+  cursor: crosshair;
+}
+
+/* round12: ヘッダ「範囲選択」トグルボタン。基本の見た目は.dr-btnを継承し（main.ts側が
+   className="dr-btn dr-marquee-toggle-btn"のように付与する想定）、ON時のみ
+   .dr-speed-btn[aria-pressed='true']（L623）と同じセグメント活性配色にする。 */
+.dr-marquee-toggle-btn[aria-pressed='true'] {
+  background: var(--dr-seg-active);
+  border-color: var(--dr-seg-active);
+  color: #fff;
+}
+
+/* round12: 範囲選択で確定した複数エッジの操作バー（SelectionBar）。位置・サイズ・影は
+   EdgePopover（.dr-edge-popover、L1752）と同じトークン構成で統一する。 */
+.dr-selection-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 20;
+  width: 280px;
+  max-height: min(420px, calc(100% - 16px));
+  overflow-y: auto;
+  border-radius: var(--dr-radius-card);
+  background: var(--dr-surface);
+  border: 1px solid var(--dr-border);
+  box-shadow: var(--dr-shadow-popover);
+  font-size: 12px;
+  color: var(--dr-text);
+}
+
+.dr-selection-bar-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--dr-surface);
+  border-bottom: 1px solid var(--dr-border-weak);
+}
+
+.dr-selection-bar-count {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dr-text);
+  overflow-wrap: break-word;
+}
+
+.dr-selection-bar-close-btn {
+  flex: 0 0 auto;
+  border: none;
+  background: transparent;
+  color: var(--dr-text-sub);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.dr-selection-bar-close-btn:hover {
+  color: var(--dr-text);
+  background: var(--dr-bg);
+}
+
+.dr-selection-bar-close-btn:focus-visible {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 2px;
+}
+
+.dr-selection-bar-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 12px;
+}
+
+/* 主役ボタン（「＋ 新しいレーンへまとめて追加」）。.dr-pill-primaryを継承しバー幅いっぱいに広げる */
+.dr-selection-bar-primary-btn {
+  width: 100%;
+  text-align: center;
+}
