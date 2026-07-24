@@ -8,11 +8,28 @@ export const GIF_MAX_DURATION_SEC = 30;
 export const GIF_WIDTH_OPTIONS = [480, 800, 1280] as const;
 export type GifWidth = (typeof GIF_WIDTH_OPTIONS)[number];
 
-export const GIF_FPS_OPTIONS = [5, 10, 20] as const;
+/**
+ * 33.3fps（=100/3）ぴったりのIEEE754倍精度リテラル。`100 / 3` を実行時に割り算した結果と
+ * ビット単位で完全一致する値であることをtests/export/gifPlan.test.tsで固定している。
+ * 除算式（`100 / 3`）をそのまま`as const`配列の要素にすると、TypeScriptの型推論では
+ * 数値リテラル型に絞り込まれず`GifFps`がただの`number`に広がってしまうため、
+ * 数値リテラルとして直接書く（コメントで由来を明記する）。
+ * 1000ms/この値=30ms（10ms単位の1コマとして正確。GIF_FPS_OPTIONSのJSDoc参照）。
+ */
+const GIF_FPS_33_3 = 33.333333333333336;
+
+/**
+ * fpsプリセット。昇順（33.3fps=100/3、フレーム間隔30msは末尾=UI上の一番右）。
+ * GIFのdelayは10ms単位（1/100秒）のため、5/10/20/33.3fpsは全て10ms単位に整合する値
+ * （200/100/50/30ms）になる（DESIGN.md §10.1: 「12fpsは不採用」の理由と対）。
+ */
+export const GIF_FPS_OPTIONS = [5, 10, 20, GIF_FPS_33_3] as const;
 export type GifFps = (typeof GIF_FPS_OPTIONS)[number];
 
 export const DEFAULT_GIF_WIDTH: GifWidth = 800;
 export const DEFAULT_GIF_FPS: GifFps = 10;
+/** 33.3fps選択時、UIがファイルサイズ増の注記を出す判定に使う（gifPlan.tsを真実源にする） */
+export const GIF_FPS_HIGH: GifFps = GIF_FPS_33_3;
 
 /** パレット共通化のquantize設定（DESIGN.md §10.1: 「128色・rgb444・ディザなし」） */
 export const GIF_PALETTE_MAX_COLORS = 128;
@@ -71,11 +88,21 @@ export function computeExportHeight(width: number, aspectRatio: number): number 
 
 /**
  * fpsからGIFのフレームdelay(ms)を求める。
- * GIFのdelayは10ms単位のため、5/10/20fpsは全て10ms単位に整合する値
- * （200/100/50ms）になる（DESIGN.md §10.1: 「12fpsは不採用」の理由と対）。
+ * GIFのdelayは10ms単位のため、5/10/20/33.3fpsは全て10ms単位に整合する値
+ * （200/100/50/30ms）になる（DESIGN.md §10.1: 「12fpsは不採用」の理由と対）。
+ * 33.3fps（=100/3。GIF_FPS_33_3）はMath.round(1000/(100/3))が誤差なくちょうど30を
+ * 返すことをtests/export/gifPlan.test.tsで固定済み。
  */
 export function computeFrameDelayMs(fps: GifFps): number {
   return Math.round(1000 / fps);
+}
+
+/**
+ * fpsの表示用ラベル（例: 10→'10fps'、33.333...→'33.3fps'）。
+ * 整数fpsはそのまま、非整数（33.3fps）は小数第1位までに丸めて表示する。
+ */
+export function formatGifFpsLabel(fps: GifFps): string {
+  return Number.isInteger(fps) ? `${fps}fps` : `${fps.toFixed(1)}fps`;
 }
 
 /** 書き出し尺(秒)とfpsから総フレーム数を求める（1周ぴったり。最低1フレーム） */

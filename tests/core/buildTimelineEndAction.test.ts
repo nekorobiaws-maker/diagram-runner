@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildTimeline } from '../../src/core/buildTimeline.ts';
-import { END_ACTION_DURATION, WAIT_ACTION_DURATION } from '../../src/core/constants.ts';
+import { END_ACTION_DURATION, NODE_PAUSE, WAIT_ACTION_DURATION } from '../../src/core/constants.ts';
 import type { EdgeEndAction, EdgePath } from '../../src/core/types.ts';
 
 function makeEdge(id: string, sourceId: string | null, targetId: string | null, points: { x: number; y: number }[]): EdgePath {
@@ -157,5 +157,108 @@ describe('buildTimeline: 待機アクション（round5補足。可変長）', (
     const eAB = makeEdge('eAB', 'A', 'B', [{ x: 0, y: 0 }, { x: 100, y: 0 }]);
     const tourPlan = { version: 1, edgeOrder: ['eAB'] };
     expect(buildTimeline([eAB], tourPlan)).toEqual(buildTimeline([eAB], tourPlan, { endActions: new Map() }));
+  });
+});
+
+describe('buildTimeline: 終了アクション「exit」（round: トラック打ち切り）', () => {
+  it('途中のエッジにexitを設定すると、それ以降のエッジは一切タイムラインに含まれない', () => {
+    const eAB = makeEdge('eAB', 'A', 'B', [{ x: 0, y: 0 }, { x: 100, y: 0 }]);
+    const eBC = makeEdge('eBC', 'B', 'C', [{ x: 100, y: 0 }, { x: 200, y: 0 }]);
+    const eCD = makeEdge('eCD', 'C', 'D', [{ x: 200, y: 0 }, { x: 300, y: 0 }]);
+    const endActions = new Map<string, EdgeEndAction>([['eBC', 'exit']]);
+    const timeline = buildTimeline(
+      [eAB, eBC, eCD],
+      { version: 1, edgeOrder: ['eAB', 'eBC', 'eCD'] },
+      { endActions },
+    );
+
+    const edgeIds = timeline.segments
+      .filter((s): s is Extract<typeof s, { kind: 'edge' }> => s.kind === 'edge')
+      .map((s) => s.edge.id);
+    expect(edgeIds).toEqual(['eAB', 'eBC']); // eCDは含まれない
+
+    // exit自体は演出（action区間）を生成しない
+    expect(timeline.segments.some((s) => s.kind === 'action')).toBe(false);
+
+    // round: exitで打ち切られたエッジ(eBC)の直後はpause(到達ぽよん)も生成せず、
+    // edge走行が終わった時刻でそのまま即finale（FINALE_DURATION=0）になる＝即座に消える
+    const kinds = timeline.segments.map((s) => s.kind);
+    expect(kinds).toEqual(['edge', 'pause', 'transit', 'edge', 'finale']);
+
+    const lastEdgeSeg = timeline.segments.filter((s) => s.kind === 'edge').at(-1)!;
+    const finaleSeg = timeline.segments.find((s) => s.kind === 'finale')!;
+    expect(finaleSeg.t0).toBeCloseTo(lastEdgeSeg.t1, 9);
+    expect(timeline.totalDuration).toBeCloseTo(lastEdgeSeg.t1, 9);
+  });
+
+  it('exitトラックの最終セグメントはedge走行で終わり、pauseが挟まらない（round: 即消え仕様）', () => {
+    const eAB = makeEdge('eAB', 'A', 'B', [{ x: 0, y: 0 }, { x: 100, y: 0 }]);
+    const eBC = makeEdge('eBC', 'B', 'C', [{ x: 100, y: 0 }, { x: 200, y: 0 }]);
+    const timeline = buildTimeline(
+      [eAB, eBC],
+      { version: 1, edgeOrder: ['eAB', 'eBC'] },
+      { endActions: new Map<string, EdgeEndAction>([['eAB', 'exit']]) },
+    );
+
+    // exit対象のeAB1本だけが走り、直後はpauseを挟まずfinaleへ直結する
+    const kinds = timeline.segments.map((s) => s.kind);
+    expect(kinds).toEqual(['edge', 'finale']);
+
+    const edgeSeg = timeline.segments.find((s) => s.kind === 'edge')!;
+    const finaleSeg = timeline.segments.find((s) => s.kind === 'finale')!;
+    expect(finaleSeg.t0).toBeCloseTo(edgeSeg.t1, 9);
+    expect(timeline.totalDuration).toBeCloseTo(edgeSeg.t1, 9);
+  });
+
+  it('最終エッジにexitを設定すると、末尾のpauseが省かれ、exit無しよりNODE_PAUSE秒だけ尺が短くなる', () => {
+    const eAB = makeEdge('eAB', 'A', 'B', [{ x: 0, y: 0 }, { x: 100, y: 0 }]);
+    const eBC = makeEdge('eBC', 'B', 'C', [{ x: 100, y: 0 }, { x: 200, y: 0 }]);
+    const tourPlan = { version: 1, edgeOrder: ['eAB', 'eBC'] };
+    const without = buildTimeline([eAB, eBC], tourPlan);
+    const withExitOnLast = buildTimeline([eAB, eBC], tourPlan, {
+      endActions: new Map<string, EdgeEndAction>([['eBC', 'exit']]),
+    });
+
+    // round: 以前は「末尾でのexit指定は無害（無指定と完全一致）」だったが、
+    // 即消え仕様により末尾のpauseも省かれるため、その分だけ尺が短くなるのが正しい挙動になった
+    expect(without.segments.map((s) => s.kind)).toEqual(['edge', 'pause', 'transit', 'edge', 'pause', 'finale']);
+    expect(withExitOnLast.segments.map((s) => s.kind)).toEqual(['edge', 'pause', 'transit', 'edge', 'finale']);
+    expect(without.totalDuration - withExitOnLast.totalDuration).toBeCloseTo(NODE_PAUSE, 9);
+  });
+
+  it('先頭エッジにexitを設定すると、そのエッジ1本だけのタイムラインになる', () => {
+    const eAB = makeEdge('eAB', 'A', 'B', [{ x: 0, y: 0 }, { x: 100, y: 0 }]);
+    const eBC = makeEdge('eBC', 'B', 'C', [{ x: 100, y: 0 }, { x: 200, y: 0 }]);
+    const timeline = buildTimeline(
+      [eAB, eBC],
+      { version: 1, edgeOrder: ['eAB', 'eBC'] },
+      { endActions: new Map<string, EdgeEndAction>([['eAB', 'exit']]) },
+    );
+    const edgeIds = timeline.segments
+      .filter((s): s is Extract<typeof s, { kind: 'edge' }> => s.kind === 'edge')
+      .map((s) => s.edge.id);
+    expect(edgeIds).toEqual(['eAB']);
+  });
+
+  it('write等の演出アクションとexitが混在しても、exit以前のアクションは通常どおり再生される', () => {
+    const eAB = makeEdge('eAB', 'A', 'B', [{ x: 0, y: 0 }, { x: 100, y: 0 }]);
+    const eBC = makeEdge('eBC', 'B', 'C', [{ x: 100, y: 0 }, { x: 200, y: 0 }]);
+    const eCD = makeEdge('eCD', 'C', 'D', [{ x: 200, y: 0 }, { x: 300, y: 0 }]);
+    const endActions = new Map<string, EdgeEndAction>([
+      ['eAB', 'write'],
+      ['eBC', 'exit'],
+    ]);
+    const timeline = buildTimeline(
+      [eAB, eBC, eCD],
+      { version: 1, edgeOrder: ['eAB', 'eBC', 'eCD'] },
+      { endActions },
+    );
+    const actionSegs = timeline.segments.filter((s) => s.kind === 'action');
+    expect(actionSegs).toHaveLength(1);
+    expect(actionSegs[0]!.kind === 'action' && actionSegs[0]!.edgeId).toBe('eAB');
+    const edgeIds = timeline.segments
+      .filter((s): s is Extract<typeof s, { kind: 'edge' }> => s.kind === 'edge')
+      .map((s) => s.edge.id);
+    expect(edgeIds).toEqual(['eAB', 'eBC']);
   });
 });

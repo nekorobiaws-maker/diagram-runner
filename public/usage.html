@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>使い方 — Diagram Runner</title>
+    <script>
+      // round17: メインアプリのindex.htmlと同じFOUC対策（同じlocalStorageキー'dr-theme'を読み、
+      // CSSが当たるより前にdata-theme属性を先行適用する）。トグルボタンはこのページには置かず、
+      // メインアプリ側の選択にだけ追従する（依頼1: 「ダークモードのスタイルも既存の仕組みに合わせる」）。
+      try {
+        if (localStorage.getItem('dr-theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+      } catch {}
+    </script>
     <style>
       :root {
         --nav-bg: #232f3e;
@@ -15,6 +23,24 @@
         --text: #16191f;
         --text-sub: #545b64;
         --warning: #8d6605;
+        --shadow-card: 0 1px 1px rgba(0, 28, 36, 0.15);
+        --nav-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+      }
+      /* round17: ダークモード対応。usage.htmlはメインアプリのtheme.cssを参照しない独立スタイル
+         （DESIGN.md §27.5で意図的にスコープ外とした）ため、メインアプリと同じlocalStorage
+         キー'dr-theme'を読むだけの最小限の追従only（トグルボタンはこのページには置かない。
+         メインアプリ側で選んだテーマにこのページも揃える、という「合わせる」実装）。
+         値はtheme.cssのdark用トークンと同じにしている。 */
+      :root[data-theme='dark'] {
+        --bg: #10171f;
+        --surface: #1b232d;
+        --border: #3a4553;
+        --text: #eef0f4;
+        --text-sub: #adb8c4;
+        --warning: #e0b13d;
+        --link: #539fe5;
+        --shadow-card: 0 1px 1px rgba(0, 0, 0, 0.5);
+        --nav-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
       }
       html,
       body {
@@ -23,7 +49,12 @@
         color: var(--text);
         font-family: -apple-system, 'Hiragino Kaku Gothic ProN', 'Segoe UI', sans-serif;
       }
+      /* round17: 常に「← アプリに戻る」できるよう、ページ上部に固定表示する
+         （依頼1: 従来は最下部の.backリンクのみで、戻るには最後までスクロールが必要だった）。 */
       .usage-nav {
+        position: sticky;
+        top: 0;
+        z-index: 10;
         display: flex;
         align-items: center;
         gap: 16px;
@@ -31,6 +62,19 @@
         padding: 0 20px;
         background: var(--nav-bg);
         color: #fff;
+        box-shadow: var(--nav-shadow);
+      }
+      .usage-nav-back {
+        margin-left: auto;
+        font-size: 13px;
+        font-weight: 700;
+        color: #fff;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      .usage-nav-back:hover,
+      .usage-nav-back:focus-visible {
+        text-decoration: underline;
       }
       .usage-nav-brand {
         display: flex;
@@ -64,7 +108,7 @@
         background: var(--surface);
         border: 1px solid var(--border);
         border-radius: 8px;
-        box-shadow: 0 1px 1px rgba(0, 28, 36, 0.15);
+        box-shadow: var(--shadow-card);
         padding: 16px 20px;
         margin-top: 24px;
       }
@@ -91,7 +135,7 @@
         background: var(--surface);
         border: 1px solid var(--border);
         border-radius: 8px;
-        box-shadow: 0 1px 1px rgba(0, 28, 36, 0.15);
+        box-shadow: var(--shadow-card);
         padding: 20px 24px;
         margin-top: 16px;
         scroll-margin-top: 16px;
@@ -150,7 +194,7 @@
         height: auto;
         border: 1px solid var(--border);
         border-radius: 8px;
-        box-shadow: 0 1px 1px rgba(0, 28, 36, 0.15);
+        box-shadow: var(--shadow-card);
         background: var(--bg);
       }
       /* ヘッダ・ポップオーバー等、切り出したUI部分のみのショットは原寸で中央表示する
@@ -170,6 +214,7 @@
     <div class="usage-nav">
       <span class="usage-nav-brand"><span class="usage-nav-logo">◧</span> Diagram Runner</span>
       <span class="usage-nav-current">使い方</span>
+      <a class="usage-nav-back" href="./">← アプリに戻る</a>
     </div>
     <main>
       <h1>使い方</h1>
@@ -243,16 +288,24 @@
         <p>
           矢印をクリックすると編集ポップオーバーが開きます。「このエッジを通す」のチェックで通行のオン・オフ、
           「レーン」で所属レーンの変更、「順番 ◀ N / M ▶」で通る順番を変えられます。
+          その下の「〈直前の矢印〉と並走させる」にチェックを入れると、同じレーン内で直前の矢印と
+          同じ番号・同じタイミングで同時に出発する「並走」になります（レーン内の最初の矢印には
+          設定できません）。たとえば「一般ユーザー→WAF」と「悪意ユーザー→WAF」を両方①番にして
+          並走させると、2体が同時にスタートし、WAF以降の共通ルートを重ねて走ります。なお、1つのノードから
+          複数の矢印が分かれる構成（共通の祖先を持つ分岐）は、この並走ではなく5章の「同時に流す」モードが正解です。
           「◀ 前のエッジ」「次のエッジ ▶」で同じレーンの隣の矢印へ移れるので、順に確認するときに便利です。
-          「終了アクション」では、その矢印を渡り終えたときの演出を「書き込み・やられる・検索・通信・待機・喜び」の
-          6種から選べます（ノード側の一覧表にも同じ設定欄があります）。分岐元から出る矢印（例えば
+          「アクション」では、その矢印を渡り終えたときの演出を「書き込み・やられる・検索・通信・待機・喜び」の
+          6種から選べます（ノード側の一覧表にも同じ設定欄があります）。もう1つの「終了」を選ぶと、演出は
+          出さずにそのキャラをそこで走り終わりにできます。以降の矢印には誰も進まなくなり、そのまま消えて
+          次の周回になります（分岐や並走と組み合わせても、そのキャラ・その枝だけが打ち切られます）。
+          分岐元から出る矢印（例えば
           ALB→EC2 #1の「リクエスト転送」）では、ポップオーバー内に「分岐〈ALB〉」の欄も出て、
           その枝だけを流す設定にジャンプできます。
         </p>
         <figure class="shot shot-crop">
           <img
             src="usage-img/edge-popover.png"
-            alt="「リクエスト転送」矢印(ALB→EC2 #1)の編集ポップオーバー。通行チェック・レーン・順番・終了アクション・分岐〈ALB〉の設定欄が表示されている"
+            alt="「リクエスト転送」矢印(ALB→EC2 #1)の編集ポップオーバー。通行チェック・レーン・順番・アクション・分岐〈ALB〉の設定欄が表示されている"
             loading="lazy"
           />
           <figcaption>矢印の編集ポップオーバー（ALB→EC2 #1「リクエスト転送」を選択した例）。</figcaption>

@@ -63,6 +63,11 @@ describe('sceneAt: idle区間（round5）', () => {
     expect(mid.actor.squash).toBe(1);
   });
 
+  it('stationary=true（×N重なりバッジのクラスタリング対象になる）', () => {
+    const mid = sceneAt(idleSeg.t0 + 1.0, padded, SEED);
+    expect(mid.actor.stationary).toBe(true);
+  });
+
   it('演出ゼロ: effect=null・endEffects=[]（waitアクションと違い一切の演出を出さない）', () => {
     const mid = sceneAt(idleSeg.t0 + 1.0, padded, SEED);
     expect(mid.actor.effect).toBeNull();

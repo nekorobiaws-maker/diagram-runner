@@ -91,8 +91,10 @@ export interface DebugOverlayDrawOptions {
     excludedNodeIds: ReadonlySet<string>;
     selectedNodeId: string | null;
     /**
-     * round13: 分岐点ノードの常時バッジ（要望3。key=nodeId）。除外グレーアウト・選択枠と同じ
-     * 常時描画ブロックで描く（デバッグ表示のON/OFFと独立。GIFには出さない）。未指定/空なら描画しない。
+     * 分岐点ノードのバッジ（key=nodeId。GIFには出さない）。round13では除外グレーアウト・選択枠と
+     * 同じ常時描画ブロックに置いていたが、round16でユーザー要望によりデバッグ表示のON/OFF
+     * （visible）に連動する表示へ変更した（除外グレーアウト・選択枠は引き続き常時描画）。
+     * 未指定/空なら描画しない。
      */
     branchBadges?: ReadonlyMap<string, NodeBranchBadge>;
   };
@@ -118,11 +120,14 @@ export class DebugOverlay {
 
   /**
    * round13レビュー修正: 以前はcanvas.style.displayでcanvas要素ごと隠していたが、draw()には
-   * ホバー/選択/複数選択ハイライト・ノード注釈（選択枠/除外グレーアウト/分岐バッジ）・マーキー矩形
-   * というvisibleに関わらず常時描画すべきブロックがある（下記draw()コメント参照）。canvas自体を
+   * ホバー/選択/複数選択ハイライト・ノード注釈（選択枠/除外グレーアウト）・マーキー矩形という
+   * visibleに関わらず常時描画すべきブロックがある（下記draw()コメント参照）。canvas自体を
    * display:noneにするとこれらまで一緒に消えてしまうため、ここではフラグの更新のみ行い、
    * canvasは常時表示のままにする（デバッグ専用描画＝エッジ折れ線＋番号バッジの出し分けは
    * draw()内の`if (!this.visible) return`ゲートが担う）。
+   * round16: 分岐点ノードの常時バッジ（旧・要望3）は、ユーザー要望によりこのvisibleフラグに
+   * 連動させる方針に変更した（デバッグ表示ON時のみ表示。選択枠/除外グレーアウトは引き続き
+   * 常時描画のまま。draw()内drawBranchBadges呼び出し箇所参照）。
    */
   setVisible(visible: boolean): void {
     this.visible = visible;
@@ -182,9 +187,10 @@ export class DebugOverlay {
     if (opts?.nodeAnnotations) {
       this.drawNodeAnnotations(ctx, opts.nodeAnnotations, transform);
 
-      // round13: 分岐バッジ（要望3）もnodeAnnotationsと同じ常時描画ブロックで描く
-      // （デバッグ表示のON/OFFと独立。GIF書き出しはこのcanvasを使わないため自動的に非反映になる）。
-      if (opts.nodeAnnotations.branchBadges && opts.nodeAnnotations.branchBadges.size > 0) {
+      // round16: 分岐バッジ（要望3）は選択枠・除外グレーアウトと異なり、デバッグ表示（黄色い
+      // 折れ線・順序番号バッジ）のON/OFFに連動させる（ユーザー要望）。this.visibleのみで
+      // ゲートし、選択枠・除外グレーアウト（drawNodeAnnotations）は引き続き常時描画のまま。
+      if (this.visible && opts.nodeAnnotations.branchBadges && opts.nodeAnnotations.branchBadges.size > 0) {
         this.drawBranchBadges(ctx, opts.nodeAnnotations, transform);
       }
     }

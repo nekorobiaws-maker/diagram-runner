@@ -27,6 +27,7 @@ import {
   addLane,
   buildLaneRuntimes,
   computeEffectiveBranchNodes,
+  computeParallelGroups,
   defaultRouteConfig,
   edgeTouchesExcludedNode as laneEdgeTouchesExcludedNode,
   type LaneRuntime,
@@ -40,6 +41,7 @@ import {
   setDefaultActorCount as laneSetDefaultActorCount,
   setEdgeDisabled as laneSetEdgeDisabled,
   setEdgeEndAction as laneSetEdgeEndAction,
+  setEdgeParallel as laneSetEdgeParallel,
   setLaneActorCount as laneSetLaneActorCount,
   setLaneCharacter as laneSetLaneCharacter,
   setLaneSpeed as laneSetLaneSpeed,
@@ -86,7 +88,7 @@ import {
 import { loadCharacterManifest, type CharacterManifestEntry } from './render/characterManifest.ts';
 import { loadCharacterImage } from './render/sprites.ts';
 import { Player, type PlayerSpeed } from './player/Player.ts';
-import { el } from './ui/dom.ts';
+import { el, svgEl } from './ui/dom.ts';
 import { createTrafficStepper, type TrafficStepperHandle } from './ui/laneControls.ts';
 import { CharPicker } from './ui/charPicker.ts';
 import { ExportDialog } from './ui/exportDialog.ts';
@@ -96,6 +98,7 @@ import { EdgePopover, type EdgePopoverData } from './ui/edgePopover.ts';
 import { SelectionBar, type SelectionBarLaneOption } from './ui/selectionBar.ts';
 import { SheetTabs } from './ui/sheetTabs.ts';
 import { Toast } from './ui/toast.ts';
+import { Tutorial, type TutorialStep } from './ui/tutorial.ts';
 import { exportGif, type ExportGifCallOptions, type ExportGifLane } from './export/exportGif.ts';
 import { sheetDisplayName, sheetFileNameBase } from './core/sheets.ts';
 import type { MxGraphLike } from './adapters/mxgraphTypes.ts';
@@ -108,6 +111,14 @@ const EMPTY_TIMELINE: Timeline = { segments: [], totalDuration: 0 };
 // vite.config.tsのbaseに連動するimport.meta.env.BASE_URL（末尾スラッシュ込み）を使う。
 const SAMPLE_URL = `${import.meta.env.BASE_URL}sample/aws-waf-alb-ec2-rds.drawio`;
 const SAMPLE_FILE_NAME = 'aws-waf-alb-ec2-rds.drawio';
+/**
+ * round: 「サンプルを試す」で読み込んだ直後のみ、ALBノード（分岐点）の分岐モード初期値を
+ * 「交互に流す」にシードするためのノードid（public/sample/aws-waf-alb-ec2-rds.drawioの
+ * <mxCell id="alb1" value="ALB">で決め打ち。他の図・他のノードには一切影響しない）。
+ * ユーザーが自分でモードを変更した後は、それがそのままRouteConfigとして使われ続ける
+ * （このシードは新規RouteConfig構築時に1回だけ効く初期値であり、以後の操作を上書きしない）。
+ */
+const SAMPLE_ALB_NODE_ID = 'alb1';
 
 /**
  * round10: サイドバーのエッジ行クリックでキャンバス選択したとき、アンカー（弧長中点）が
@@ -190,13 +201,21 @@ const themeToggleBtn = el('button', {
   attrs: { type: 'button' },
 });
 
+// round17 依頼3補足: 初回チュートリアルを2回目以降も見返せる導線（任意ボーナス要件）。
+// 既読フラグを無視して強制的に開く（tutorial.start()。クリックハンドラは下方のtutorial構築後に配線）。
+const tutorialHelpBtn = el('button', {
+  className: 'dr-tutorial-help-btn',
+  text: '?',
+  attrs: { type: 'button', 'aria-label': '使い方ガイドをもう一度見る', title: '使い方ガイドをもう一度見る' },
+});
+
 const resetBtn = el('button', {
   className: 'dr-pill dr-pill-primary',
   text: '＋ 新しいファイル',
   attrs: { type: 'button', 'aria-label': '新しいファイルを読み込み直す' },
 });
 resetBtn.hidden = true;
-topnav.append(navBrand, navDivider, usageLink, creditsLink, navSpacer, themeToggleBtn, resetBtn);
+topnav.append(navBrand, navDivider, usageLink, creditsLink, navSpacer, tutorialHelpBtn, themeToggleBtn, resetBtn);
 
 /**
  * round15: ダークモード切替の唯一の状態更新経路（DESIGN.md §27）。documentElementの
@@ -236,26 +255,60 @@ themeToggleBtn.addEventListener('click', () => {
 // documentElement自体への書き込みはapplyTheme内部で行われるため冪等（値は変わらない）。
 applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 
+// round17（依頼2）: 「どこにドロップすればいいか分かりづらい」の改善。
+// 実際のドラッグ&ドロップ受付領域は従来どおり画面いっぱいの.dr-dropzone（dragover時に
+// 全体がハイライトする）のまま広く保ちつつ、中央に「点線枠+アイコン+説明文」の
+// 明確な視覚的ターゲット（.dr-dropzone-card）を1つ置く。カード自体を<label>にして
+// fileInputを内包することで、カード内のどこをクリックしてもファイル選択が開く
+// （既存のfileLabel.prepend(fileInput)パターンをカード全体へ拡張したもの）。
+function buildUploadIcon(): SVGSVGElement {
+  const icon = svgEl('svg', {
+    viewBox: '0 0 48 48',
+    width: '40',
+    height: '40',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '2.2',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+  });
+  icon.append(
+    svgEl('path', { d: 'M24 29V9' }),
+    svgEl('path', { d: 'M16 17l8-8 8 8' }),
+    svgEl('path', { d: 'M10 29v6a4 4 0 0 0 4 4h20a4 4 0 0 0 4-4v-6' }),
+  );
+  return icon;
+}
+
 const dropzone = el('div', {
   className: 'dr-dropzone',
   attrs: { role: 'region', 'aria-label': 'drawioファイルのドロップ領域' },
 });
-const dropText = el('p', { text: '.drawio ファイルをここにドロップ' });
-const sampleBtn = el('button', {
-  className: 'dr-btn-primary',
-  text: 'サンプルを試す',
-  attrs: { type: 'button', 'aria-label': 'サンプルの構成図を読み込んで試す' },
-});
-const fileLabel = el('label', { className: 'dr-file-label', text: 'ファイルを選択' });
+
 const fileInput = el('input', {
   attrs: { type: 'file', accept: '.drawio,.xml', 'aria-label': '.drawioファイルを選択' },
 });
-fileLabel.prepend(fileInput);
+const dropCard = el('label', { className: 'dr-dropzone-card' });
+const dropTitle = el('p', { className: 'dr-dropzone-title', text: '.drawio ファイルをここにドロップ' });
+const dropHint = el('p', {
+  className: 'dr-dropzone-hint',
+  text: 'またはクリックしてファイルを選択',
+});
+dropCard.append(fileInput, buildUploadIcon(), dropTitle, dropHint);
+
+const dropOr = el('p', { className: 'dr-dropzone-or', text: 'または' });
+const sampleBtn = el('button', {
+  className: 'dr-btn-primary dr-dropzone-sample-btn',
+  text: 'サンプルを試す',
+  attrs: { type: 'button', 'aria-label': 'サンプルの構成図を読み込んで試す' },
+});
+
 const status = el('p', {
   className: 'dr-status',
   attrs: { role: 'status', 'aria-live': 'polite' },
 });
-dropzone.append(dropText, sampleBtn, fileLabel, status);
+dropzone.append(dropCard, dropOr, sampleBtn, status);
 
 const stage = el('div', { className: 'dr-stage' });
 stage.hidden = true;
@@ -303,6 +356,7 @@ const edgePopover = new EdgePopover({
   onMoveToLane: (edgeId, laneId) => moveEdgeToLaneTailAction(edgeId, laneId),
   onAddLaneWithEdge: (edgeId) => addLaneWithEdgeAction(edgeId),
   onReorder: (edgeId, direction) => reorderEdgeInLaneAction(edgeId, direction),
+  onSetParallel: (edgeId, enabled) => setEdgeParallelAction(edgeId, enabled),
   onSetBranchOnly: (sourceNodeId, edgeId, enable) =>
     setBranchModeAction(sourceNodeId, enable ? { only: edgeId } : 'sequential'),
   onOpenNode: (nodeId) => selectNode(nodeId),
@@ -413,6 +467,27 @@ const overlayToggle = el('input', {
 overlayToggle.checked = true;
 overlayToggleLabel.prepend(overlayToggle);
 
+// round: キャラ上のラベル吹き出し（Scene.balloons）表示ON/OFFトグル（ユーザー要望）。
+// 経路デバッグ表示チェックボックスと同じ.dr-card-header-checkbox流儀。既定ON、
+// localStorageへ永続化する（未設定時はON。overlayToggleと違い次回訪問にも引き継ぐ）。
+const BALLOON_VISIBLE_STORAGE_KEY = 'dr-balloons-visible';
+function loadBalloonsVisible(): boolean {
+  try {
+    const saved = localStorage.getItem(BALLOON_VISIBLE_STORAGE_KEY);
+    return saved === null ? true : saved === '1';
+  } catch {
+    return true; // storage不可時は既定ON
+  }
+}
+let balloonsVisible = loadBalloonsVisible();
+const balloonToggleLabel = el('label', { className: 'dr-card-header-checkbox', text: ' 吹き出し' });
+const balloonToggle = el('input', {
+  attrs: { type: 'checkbox', 'aria-label': 'キャラの吹き出し表示を切り替える' },
+});
+balloonToggle.checked = balloonsVisible;
+balloonToggleLabel.prepend(balloonToggle);
+const balloonToggleDivider = el('span', { className: 'dr-card-header-divider', attrs: { 'aria-hidden': 'true' } });
+
 // round11 要望5: 「1周 X.X秒」チップ（プレビュー1周の長さ。速度1x基準）。
 // 図面未ロード時・全エッジ除外時はhidden（updateHeaderStatsが唯一の同期点）。
 const headerStatLabel = el('span', { className: 'dr-header-stat-label', text: '1周' });
@@ -486,6 +561,8 @@ canvasCardHeader.append(
   headerStatDivider,
   marqueeToggleBtn,
   marqueeToggleDivider,
+  balloonToggleLabel,
+  balloonToggleDivider,
   overlayToggleLabel,
   cardHeaderDivider,
   zoomGroup,
@@ -667,6 +744,13 @@ let loadGeneration = 0;
 // バグを生むため、0とは意図的に区別する）。
 let sheets: SheetState[] = [];
 let activeSheetIndex = -1;
+/**
+ * round: 「サンプルを試す」経由のロード中のみtrueにするフラグ。handleFile()冒頭でセットし、
+ * 最初のactivateSheet(0)完了直後にfalseへ戻す（1ファイルにつき最初のシート化のみへ限定し、
+ * タブ切替や2ページ目以降のactivateSheetには影響させないため）。ALBノードのbranchMode初期値
+ * シード（SAMPLE_ALB_NODE_ID）の適用条件としてのみ参照する。
+ */
+let pendingSampleSeed = false;
 // activateSheetの呼び出しごと（同期/非同期パス問わず）に採番する世代トークン。
 // 「後から呼ばれた切替が先に完了する」インターリーブが起きても、先行した古い呼び出しが
 // 自分の世代の陳腐化を検知して状態適用を諦められる。destroyAllSheets（ファイル再ロード）も
@@ -771,6 +855,7 @@ function renderSceneFrame(t: number): void {
   sceneRenderer.draw(items, effectiveTransform(), {
     edgePaths: currentEdgePaths,
     time: t,
+    showBalloons: balloonsVisible,
   });
 }
 
@@ -947,6 +1032,14 @@ function branchOptionLabel(edge: EdgePath): string {
   return `→ ${nodeDisplayNameForBranch(edge.targetId)}だけ流す`;
 }
 
+/**
+ * エッジの表示ラベル（round: 並走トグルの「〈直前エッジ名〉と並走させる」に使う）。
+ * edge.labelがあればそれ、無ければ「A → B」（EdgePopoverのapplyDataのprimaryLabel計算と揃える）。
+ */
+function edgePrimaryLabel(edge: EdgePath): string {
+  return edge.label || `${nodeDisplayNameForBranch(edge.sourceId)} → ${nodeDisplayNameForBranch(edge.targetId)}`;
+}
+
 /** 分岐点nodeIdの「〈X〉だけ流す」選択肢一覧（枝数分。findBranchPoints由来のoutgoingEdgeIds順） */
 function buildBranchOptions(nodeId: string): { edgeId: string; label: string }[] {
   const branchPoint = findBranchPoints(currentEdgePaths).find((b) => b.nodeId === nodeId);
@@ -966,6 +1059,14 @@ function buildRoutePanelData(): RoutePanelData {
   const lanes: RoutePanelLaneData[] = currentLaneRuntimes.map((rt, laneIndex) => {
     const candidateIds = new Set(rt.candidateEdges.map((e) => e.id));
     const runnableIds = new Set(rt.runnableEdges.map((e) => e.id));
+    // round: ∥マーク表示用の実効並走グループメンバー集合（椿レビュー指摘）。生フラグ
+    // （currentRouteConfig.parallelEdgeIds）そのままではなく、buildLaneRuntimesが並走トラックを
+    // 構築する際に使うのと同じcomputeParallelGroups（runnableEdges基準）の結果を使う。並べ替えで
+    // 直前の走行対象エッジが無くなった（スロットリーダー化した）フラグ付きエッジは、実際には
+    // 並走グループを形成しないため∥を出さない（「マークが出てるのに並走してない」誤表示の解消）。
+    const parallelGroupMemberIds = new Set(
+      computeParallelGroups(rt.runnableEdges, currentRouteConfig.parallelEdgeIds).flat(),
+    );
     const rows: RoutePanelRow[] = [];
     for (const id of rt.lane.edgeIds) {
       const edge = edgesById.get(id);
@@ -979,6 +1080,9 @@ function buildRoutePanelData(): RoutePanelData {
         excludedByNode: laneEdgeTouchesExcludedNode(edge, currentRouteConfig.excludedNodeIds),
         // round5: 上流ノードの'{ only: edgeId }'選択で非選択枝・その専属下流になり走行対象外か
         blockedByBranch: candidateIds.has(id) && !runnableIds.has(id),
+        // round: 並走の実効表示（バッジ横「∥」マーク用）。真実源はparallelGroupMemberIds
+        // （computeParallelGroups結果）であり、生フラグそのままではない（椿レビュー指摘）。
+        parallel: parallelGroupMemberIds.has(id),
       });
     }
     return { def: rt.lane, laneIndex, rows, effectiveActorCount: rt.effectiveActorCount };
@@ -1218,6 +1322,17 @@ function buildEdgePopoverData(edgeId: string): EdgePopoverData | null {
   }
 
   const laneEdgeIds = currentLaneRuntimes[position.laneIndex]!.lane.edgeIds;
+  // 前後ナビ（EdgePopoverの◀▶）はlane.edgeIds（disabled等も含む見た目上の並び）基準のまま。
+  const prevEdgeId = position.index > 0 ? (laneEdgeIds[position.index - 1] ?? null) : null;
+
+  // round: 並走トグルの相手表示名。椿レビュー指摘: 実行時に実際に並走する相手は
+  // computeParallelGroups（buildLaneRuntimes）と同じ基準＝runnableEdges（disabled/only除外後）の
+  // 直前エッジで決まる。lane.edgeIds基準のprevEdgeIdだと、直前エッジがdisabled等でrunnableEdgesに
+  // 存在しない場合に表示上の相手と実際の並走相手が食い違う（そのエッジは実際にはスロットリーダー
+  // 扱いになり並走しない）。
+  const runnableEdges = currentLaneRuntimes[position.laneIndex]!.runnableEdges;
+  const selfRunnableIndex = runnableEdges.findIndex((e) => e.id === edgeId);
+  const partnerEdge = selfRunnableIndex > 0 ? runnableEdges[selfRunnableIndex - 1] : undefined;
 
   return {
     edgeId,
@@ -1228,6 +1343,10 @@ function buildEdgePopoverData(edgeId: string): EdgePopoverData | null {
     laneColor: position.laneColor,
     positionInLane: { index: position.index, total: position.total },
     disabled: currentRouteConfig.disabledEdgeIds.has(edgeId),
+    parallel: {
+      enabled: currentRouteConfig.parallelEdgeIds.has(edgeId),
+      partnerLabel: partnerEdge ? edgePrimaryLabel(partnerEdge) : null,
+    },
     excludedByNode,
     excludedNodeId,
     excludedNodeName: excludedNodeId ? nodeDisplayNameForBranch(excludedNodeId) : null,
@@ -1235,7 +1354,7 @@ function buildEdgePopoverData(edgeId: string): EdgePopoverData | null {
     lanes,
     branch,
     nav: {
-      prevEdgeId: position.index > 0 ? (laneEdgeIds[position.index - 1] ?? null) : null,
+      prevEdgeId,
       nextEdgeId: position.index < position.total - 1 ? (laneEdgeIds[position.index + 1] ?? null) : null,
     },
   };
@@ -1701,6 +1820,15 @@ function setEdgeDisabled(edgeId: string, disabled: boolean): void {
 /** window.__dr.route.setEndAction(edgeId, action)の実体。action=nullで「なし」に戻す */
 function setEndAction(edgeId: string, action: EdgeEndAction | null): void {
   currentRouteConfig = laneSetEdgeEndAction(currentRouteConfig, edgeId, action);
+  rebuildRoute();
+}
+
+/**
+ * EdgePopoverの並走トグルの実体（round）。並走の有無でトラック数・尺（totalDuration）が
+ * 変わりうるため、setBranchModeActionと同じくpreservePlayheadなし（seek(0)へ戻す）。
+ */
+function setEdgeParallelAction(edgeId: string, enabled: boolean): void {
+  currentRouteConfig = laneSetEdgeParallel(currentRouteConfig, edgeId, enabled);
   rebuildRoute();
 }
 
@@ -2285,6 +2413,12 @@ async function activateSheet(index: number): Promise<void> {
     }
     sheet.rendered = rendered;
     sheet.routeConfig = defaultRouteConfig(rendered.edgePaths);
+    // round: 「サンプルを試す」直後の最初のシート化に限り、ALBノード（分岐点）の分岐モード
+    // 初期値を「交互に流す」にシードする（SAMPLE_ALB_NODE_ID定義のコメント参照）。
+    // 対象ノードが実在する図面（サンプル本体）でのみ効かせ、他の図・他のノードには影響しない。
+    if (pendingSampleSeed && rendered.nodeGeometries.some((n) => n.id === SAMPLE_ALB_NODE_ID)) {
+      sheet.routeConfig = laneSetBranchMode(sheet.routeConfig, SAMPLE_ALB_NODE_ID, 'alternate');
+    }
   }
 
   if (gen !== sheetLoadGeneration) return; // 同期パスでも、待っていた間に別の切替が先着していたら諦める
@@ -2402,6 +2536,16 @@ overlayToggle.addEventListener('change', () => {
   redrawDebugOverlay();
 });
 
+balloonToggle.addEventListener('change', () => {
+  balloonsVisible = balloonToggle.checked;
+  try {
+    localStorage.setItem(BALLOON_VISIBLE_STORAGE_KEY, balloonsVisible ? '1' : '0');
+  } catch {
+    // Safariプライベートモード等でstorageが使えない場合は永続化を諦める（切替自体は継続する）
+  }
+  renderSceneFrame(player.getTime());
+});
+
 // round12: 「範囲選択」トグルボタン。選択状態には触れず、setMarqueeMode()へモード切替のみ委譲する
 marqueeToggleBtn.addEventListener('click', () => {
   setMarqueeMode(!marqueeMode);
@@ -2448,6 +2592,9 @@ async function runExportGif(callOpts: ExportGifCallOptions): Promise<Blob> {
     xmlText: currentDiagramXml,
     aspectRatio,
     fileNameBase,
+    // round: 吹き出しトグルはプレビューと必ず同じ値をGIFへ反映する
+    // （「プレビューで見たものがそのままGIFになる」の生命線。showBalloons/renderSceneFrameと対）。
+    showBalloons: balloonsVisible,
   });
 }
 
@@ -2484,8 +2631,76 @@ const charPicker = new CharPicker({
     // 何らかの経路編集操作をするまで新キャラをレーン既定キャラに選べない。即時反映する。
     routePanel.update(buildRoutePanelData());
   },
+  // round: アップロードキャラの反転トグル。entry.baseFacingは既にCharPicker側でmutate済みのため、
+  // ここでは現在のプレイヘッド位置で再描画するだけでよい（レーン既定キャラ・グローバル既定キャラの
+  // どちらであってもcharacterCache経由で同じentry参照を見ているため、レーン特定は不要）。
+  onToggleFlip: () => {
+    renderSceneFrame(player.getTime());
+  },
 });
 canvasCardHeader.insertBefore(charPicker.root, charPickerDivider);
+
+// --- 初回チュートリアル（round17 依頼3）。構成図を初めて開いたとき、暗転オーバーレイ+説明カードで
+// 主要機能を1つずつ紹介する。「手順」ではなく「機能紹介」という位置づけのため、進捗カウンター等の
+// 順序を示すUIは持たない（round19ユーザーフィードバック対応。tutorial.ts側の対応と対）。
+// 表示は初回のみ（localStorage 'dr-tutorial-seen'。handleFile成功時のstartIfFirstVisit呼び出しが
+// 唯一の自動起点。§handleFile末尾参照）。ヘッダの「?」ボタン（tutorialHelpBtn）は既読フラグを
+// 無視して強制的に再表示する。
+const tutorial = new Tutorial();
+app.append(tutorial.root);
+
+// round18 ユーザーフィードバック対応: 再生/GIFの説明を廃し、
+// 「エッジの終了アクション」「ヘッダのキャラ変更」「サイドバーのレーン追加」
+// 「＋ボタンでの自分のキャラ取り込み」の4つの機能紹介へ全面差し替え。
+// round19: 見出しの丸数字（①②③④）は「手順」を連想させるため撤去。
+// round: 「終了アクション」の次に「巡回の順番を変更する」を追加（ユーザー要望）。
+const TUTORIAL_STEPS: TutorialStep[] = [
+  {
+    title: 'アクションを設定する',
+    body: '矢印（線）のアイコンをクリックすると、ポップアップが開いてアクション（書き込み・やられる等の演出、走行終了も設定可）を選べます。',
+    // round19: 説明だけでなく実物のエッジポップオーバー（.dr-edge-popover）を開いて見せる。
+    // サンプル図の先頭エッジをselectEdge()で選択する（④の「＋」タイルをopenPanelで開いて
+    // 見せるのと同じ要領。onExitで選択解除して元の状態へ戻す）。
+    targets: () => (edgePopover.root.hidden ? [] : [edgePopover.root]),
+    onEnter: () => {
+      const firstEdge = currentEdgePaths[0];
+      if (firstEdge) selectEdge(firstEdge.id);
+    },
+    onExit: () => selectEdge(null),
+  },
+  {
+    title: '巡回の順番を変更する',
+    body: 'エッジのポップアップにある「順番」の◀▶ボタンで1つずつ移動できるほか、サイドバーのレーン内の一覧をドラッグ＆ドロップして並び替えることもできます。',
+    // サイドバー（RoutePanel）側の並びをスポットライトする（エッジポップオーバーは直前の
+    // ステップで既に見せているため、ここではドラッグ＆ドロップの説明と実物の対応が
+    // 取りやすいサイドバー側を見せる。「終了アクション」ステップとのtargets重複を避ける意味もある）。
+    targets: () => [routePanel.root],
+    onEnter: () => routePanel.setOpen(true),
+  },
+  {
+    title: 'キャラクターを変更する',
+    body: 'ヘッダのキャラ設定から、好きなキャラクターに切り替えられます。',
+    targets: () => [charPicker.root],
+  },
+  {
+    title: 'レーンを追加する',
+    body: 'サイドバーの「＋ レーン追加」から、新しい走行レーン（コース）を作成できます。',
+    targets: () => {
+      const addLaneBtn = routePanel.getAddLaneButton();
+      return addLaneBtn ? [addLaneBtn] : [routePanel.root];
+    },
+    onEnter: () => routePanel.setOpen(true),
+  },
+  {
+    title: '自分のキャラクターを取り込む',
+    body: 'キャラクター選択の「＋」ボタンから、好きな画像をアップロードして自分だけのキャラクターにできます。',
+    targets: () => [charPicker.uploadTileEl],
+    onEnter: () => charPicker.openPanel(),
+    onExit: () => charPicker.closePanel(),
+  },
+];
+
+tutorialHelpBtn.addEventListener('click', () => tutorial.start(TUTORIAL_STEPS));
 
 // --- window.__dr（デバッグ用グローバル。E2E検証が使う。M1〜M5・round3拡張・round4拡張） ---
 window.__dr = {
@@ -2564,6 +2779,13 @@ window.__dr = {
     },
     fit: () => fitToStage(),
   },
+  // round17: 初回チュートリアルのE2E/デバッグフック。startは既読フラグを無視して強制的に開く
+  // （ヘッダの「?」ボタンと同じ経路）。resetSeenは既読フラグを消し、次回のhandleFile成功時に
+  // 再び自動表示されるようにする（「localStorageクリアで初回状態を再現」の代替手段）。
+  tutorial: {
+    start: () => tutorial.start(TUTORIAL_STEPS),
+    resetSeen: () => tutorial.resetSeen(),
+  },
 };
 
 // --- キャラクターmanifestのロード（ファイルロードと独立に起動時に行う） ---
@@ -2615,10 +2837,13 @@ function setCharacterById(id: string): Promise<void> | void {
 /**
  * round4: 複数シート対応。全<diagram>をsheets[]として初期化し、シート0をactivateSheet()で
  * アクティブ化する（実際のGraphViewer描画・エッジ抽出等はrenderSheet/activateSheetへ移設済み）。
+ * round: isSample=trueのときのみ、最初のシート化でALBノードのbranchModeを「交互に流す」へ
+ * シードする（pendingSampleSeed経由。SAMPLE_ALB_NODE_ID参照）。
  */
-async function handleFile(file: File): Promise<void> {
+async function handleFile(file: File, opts?: { isSample?: boolean }): Promise<void> {
   // レビュー指摘: 世代トークンを採番し、await復帰のたびに自分が最新世代かを確認する
   const gen = ++loadGeneration;
+  pendingSampleSeed = opts?.isSample === true;
   setStatus('読み込み中…');
   toast.clear();
   currentDiagramIsLarge = false;
@@ -2650,6 +2875,9 @@ async function handleFile(file: File): Promise<void> {
     canvasHeadingSub.textContent = `(${currentFileNameBase})`;
 
     await activateSheet(0);
+    // round: シード適用は「このファイルロードの最初のシート化」1回限りにする（タブ切替や
+    // 2ページ目以降のactivateSheetには波及させない）。
+    pendingSampleSeed = false;
     if (gen !== loadGeneration) return; // 待っている間により新しいロードが開始された→自分は何もせず終了
     if (activeSheetIndex === -1) {
       // シート0の初回レンダリングに失敗した（activateSheetが内部でエラートーストを出し済み）。
@@ -2684,6 +2912,16 @@ async function handleFile(file: File): Promise<void> {
     if (hasAnyTimeline) {
       player.play();
     }
+
+    // round17 依頼3: 「構成図を初めて開いたとき」に初回チュートリアルを自動表示する
+    // （localStorage 'dr-tutorial-seen'未設定時のみ。Tutorial.startIfFirstVisit側で判定）。
+    // showStage()直後のレイアウト確定を待つため、二重rAFで1フレーム分の描画完了を挟んでから
+    // スポットライト対象のgetBoundingClientRect()を測る（開いた直後の0サイズ矩形を防ぐ）。
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (gen === loadGeneration) tutorial.startIfFirstVisit(TUTORIAL_STEPS);
+      });
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     setStatus(`エラー: ${message}`);
@@ -2705,7 +2943,7 @@ sampleBtn.addEventListener('click', () => {
       const file = new File([blob], SAMPLE_FILE_NAME, {
         type: blob.type || 'application/xml',
       });
-      await handleFile(file);
+      await handleFile(file, { isSample: true });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       setStatus(`エラー: ${message}`);

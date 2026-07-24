@@ -1,6 +1,88 @@
 # characters/ — プリセットキャラ素材メモ
 
-## round14: Kenney「Cube Pets」5体へ全面差し替え（現行構成）
+## round17: Kenney「Pixel Platformer」タイル10体を追加（現行構成。計15体）
+
+ユーザー指示により、round16で追加した手続き生成の図形キャラ5体（shape-circle/square/stick/
+lightning/germ。`src/render/proceduralCharacters.ts`ごと）を全廃し、代わりにKenney
+「Pixel Platformer」から抜粋した背景タイル5種＋キャラタイル5種の計10体を追加した
+（round14のCube Pets 5体はそのまま維持。並び順は「背景5→キャラ5→Cube Pets 5」の計15体）。
+
+### 出典
+
+- 素材パック: **Kenney「Pixel Platformer (1.2)」**（CC0）
+- 取得元: https://kenney.nl/assets/pixel-platformer
+- 取得日（パック内License.txt記載のCreation date）: 2023-10-07
+- ライセンス原文: 同ディレクトリの`LICENSE-kenney.txt`に、round14のCube Pets原文の下へ
+  Pixel Platformer同梱`License.txt`の内容を追記した（両方ともCC0）
+
+### 加工内容
+
+いずれも**24×24px・無加工でそのままコピー**（トリム・リサイズ・向き変更なし）。
+
+| 種別 | 元ファイル | コピー先 |
+|---|---|---|
+| 背景タイル | `Tiles/Backgrounds/tile_0000.png` | `pixel-bg-sky.png` |
+| 背景タイル | `Tiles/Backgrounds/tile_0004.png` | `pixel-bg-sand.png` |
+| 背景タイル | `Tiles/Backgrounds/tile_0007.png` | `pixel-bg-grass.png` |
+| 背景タイル | `Tiles/Backgrounds/tile_0020.png` | `pixel-bg-dirt.png` |
+| 背景タイル | `Tiles/Backgrounds/tile_0022.png` | `pixel-bg-forest.png` |
+| キャラタイル | `Tiles/Characters/tile_0000.png` | `pixel-char-green-alien.png` |
+| キャラタイル | `Tiles/Characters/tile_0002.png` | `pixel-char-blue-alien.png` |
+| キャラタイル | `Tiles/Characters/tile_0004.png` | `pixel-char-pink-alien.png` |
+| キャラタイル | `Tiles/Characters/tile_0006.png` | `pixel-char-orange-alien.png` |
+| キャラタイル | `Tiles/Characters/tile_0008.png` | `pixel-char-spiky.png` |
+
+背景タイルは無地の単色24×24塗り（不透明・アルファなし）で、実測RGB値から見た目に合う
+和名を付けた（`tile_0000`=(223,246,245)の薄いミント白→「そら」、`tile_0004`=(251,201,123)の
+サンドオレンジ→「すな」、`tile_0007`=(127,240,165)の明るい緑→「くさ」、`tile_0020`=
+(203,129,94)のテラコッタ→「つち」、`tile_0022`=(46,176,130)の深い緑→「もり」）。
+
+キャラタイルは、ヘルメットを被った丸顔のエイリアン風4種（緑・青・ピンク・オレンジ、いずれも
+Pillowで拡大表示して目視確認済み）＋グレーの棘だらけの笑顔キャラ1種（`tile_0008`）。
+4種のエイリアンはヘルメット越しの正面顔で左右対称のデザインのため、`baseFacing`は
+中立値`1`を明示的に設定した（反転しても見た目は変わらないが、ticket指示「向きを画像を見て
+正しく設定する」に応え、省略せず明記した）。
+
+### manifest.jsonへの反映
+
+`frameW:24, frameH:24, frames:1, type:"static", pixelArt:true, scale:3`
+（24px素材を72px相当まで拡大表示。round14のCube Pets（64px）に近い見た目サイズになるよう
+整数倍率3を選んだ）。`anchor`はキャラタイル・背景タイルで異なる方針を採った。
+
+- キャラタイル: Pillowでアルファ境界を実測すると5種とも共通で`x:2-21, y:1-23`
+  （フレーム最下段=y23まで絵が達している）だったため、`anchor:{x:12, y:23}`
+  （フレーム中央下端）を採用した。
+- 背景タイル: 単色塗りで「足元」の概念が無いため、`anchor:{x:12, y:12}`（フレーム中央）
+  を採用した（足元影は本体の少し下に小さく出るのみで見た目上の破綻はない）。
+
+### ぼやけ対策（pixelArtフラグ）
+
+24px素材を72px相当まで拡大描画するとブラウザ既定のバイリニア補間でにじむため、
+`CharacterManifestEntry.pixelArt:true`を新設した。`src/render/sprites.ts`の`drawActor`と
+`src/ui/charTile.ts`の`renderCharThumbnail`の2箇所（描画箇所の全て。GIF書き出しは
+`drawActor`を経由するOverlayRendererを再利用するため自動的に対応する）で、pixelArt指定時のみ
+`ctx.imageSmoothingEnabled = false`を適用しnearest-neighbor描画に切り替える。Cube Pets等
+既存キャラはこのフラグを持たないため見た目に一切影響しない。
+
+### クレジット表記
+
+`public/credits.html`にKenney「Pixel Platformer」のエントリを追加した（Cube Petsと同じ
+CC0のフォーマットに揃えている）。
+
+---
+
+## round16: 手続き生成の図形キャラ5体（round17で撤去済み）
+
+ユーザー指示により、`shape-circle`（小さい丸）/`shape-square`（四角）/`shape-stick`
+（棒人間）/`shape-lightning`（雷マーク）/`shape-germ`（バイキンマーク）の5体を
+`src/render/proceduralCharacters.ts`のcanvas手続き生成（`"procedural:<shapeId>"`という
+manifest.json上の特殊sheet値をcharacterManifest.tsが検出し、`toDataURL('image/png')`の
+data URLへ差し替える方式）で実装していたが、round17でユーザー指示によりPNGファイルを
+持たない一時的な仕組みごと全廃した（`proceduralCharacters.ts`本体・関連テスト・
+manifest.jsonのエントリ・characterManifest.tsの`parseProceduralSheet`等を削除）。
+経緯の参照用にこの節のみ残す（PNGファイル自体はそもそも生成しておらず削除対象なし）。
+
+## round14: Kenney「Cube Pets」5体へ全面差し替え
 
 ユーザー指示により、それまでのプリセット9種（Kenney歩行スプライト3種＋絵文字風静止画1種＋
 手続き生成5種）を全廃し、Kenney「Cube Pets」から抜粋した5体の静止画キャラへ入れ替えた

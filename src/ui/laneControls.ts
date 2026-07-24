@@ -1,5 +1,6 @@
-// レーン速度select・トラフィックステッパー・終了アクションselectの共有ビルダー
-// （round5補足 機能Y→round7でEND_ACTION_OPTIONS/createEndActionSelectを追加）。
+// レーン速度select・トラフィックステッパー・終了アクションselect/アイコンピッカーの共有ビルダー
+// （round5補足 機能Y→round7でEND_ACTION_OPTIONS/createEndActionSelectを追加→round16で
+// createEndActionPicker(アイコングリッド)を追加）。
 // RoutePanelのレーン設定行/エッジ行とNodePopoverのトラフィック行の両方が同じ実装を使うことで、
 // フォールバックoption生成・min/max無効化・aria-labelの挙動・選択肢ラベルを単一実装で一致させる
 // （重複コピペによる将来の仕様乖離を防ぐ）。
@@ -8,7 +9,11 @@ import { LANE_SPEED_OPTIONS, TRAFFIC_COUNT_MAX, TRAFFIC_COUNT_MIN } from '../cor
 import type { EdgeEndAction } from '../core/types.ts';
 import { el } from './dom.ts';
 
-/** 終了アクションの選択肢（真実源）。routePanel.ts/nodePopover.ts共通 */
+/**
+ * アクションの選択肢（真実源）。routePanel.ts/nodePopover.ts共通。
+ * round: 'exit'（終了）を追加。他の6種と違い演出を持たず、設定されたエッジを走り終えた
+ * トラックはそこでタイムラインが打ち切られる特殊値（src/core/buildTimeline.ts参照）。
+ */
 export const END_ACTION_OPTIONS: { value: EdgeEndAction | ''; label: string }[] = [
   { value: '', label: 'なし' },
   { value: 'write', label: '書き込み' },
@@ -17,7 +22,38 @@ export const END_ACTION_OPTIONS: { value: EdgeEndAction | ''; label: string }[] 
   { value: 'signal', label: '通信' },
   { value: 'wait', label: '待機' },
   { value: 'joy', label: '喜び' },
+  { value: 'exit', label: '終了' },
 ];
+
+/**
+ * 終了アクションのアイコン（round16: EdgePopoverのアイコン選択式UI用）。
+ * render/effects.tsの各演出の絵柄（書類+鉛筆／星が周回／虫眼鏡／電波扇形／…吹き出し／星の瞬き）
+ * に対応する絵文字を選定した（真実源はEND_ACTION_OPTIONS。ラベルはそこから引き継ぎ、
+ * アイコンだけをここに追加するマップとして持つ＝表示揺れ防止の既存方針を踏襲）。
+ */
+const END_ACTION_ICONS: Record<EdgeEndAction, string> = {
+  write: '📝',
+  defeat: '💫',
+  search: '🔍',
+  signal: '📶',
+  wait: '💬',
+  joy: '✨',
+  exit: '🏁',
+};
+/** 「なし」タイル用の記号（絵文字ではなくダッシュ。他アクションと視覚的に区別する） */
+const NONE_ACTION_ICON = '－';
+
+export interface EndActionIconOption {
+  value: EdgeEndAction | '';
+  label: string;
+  icon: string;
+}
+
+/** END_ACTION_OPTIONSにアイコンを合成した一覧（アイコンピッカー用）。 */
+export const END_ACTION_ICON_OPTIONS: readonly EndActionIconOption[] = END_ACTION_OPTIONS.map((opt) => ({
+  ...opt,
+  icon: opt.value === '' ? NONE_ACTION_ICON : END_ACTION_ICONS[opt.value],
+}));
 
 /**
  * 終了アクションの略記（round10: サイドバーの1行化エッジ行チップ用）。
@@ -58,6 +94,49 @@ export function createEndActionSelect(
     onChange(v === '' ? null : (v as EdgeEndAction));
   });
   return select;
+}
+
+/**
+ * 終了アクションのアイコン選択式ピッカー（round16: EdgePopover専用の新設UI）。
+ * `<select>`のプルダウンではなく、アイコン+ラベルのタイルをグリッド状に並べて1つ選ぶ形式。
+ * CharTileList（ui/charTile.ts）と同じ「role=group + aria-pressedボタン列」の流儀に揃える。
+ * RoutePanel/NodePopoverは行がコンパクトな一覧のため`createEndActionSelect`のままとし
+ * （ユーザー指示: 「エッジ側が主目的」「無理に広げなくてもよい」）、こちらはEdgePopoverからのみ呼ぶ。
+ * applyData()のたびに丸ごとreplaceChildren()する既存パターンに合わせ、状態を持たない
+ * 使い切りのDOMツリーを毎回生成する（createEndActionSelectと同じ設計）。
+ */
+export function createEndActionPicker(
+  ariaLabel: string,
+  current: EdgeEndAction | null,
+  onChange: (action: EdgeEndAction | null) => void,
+): HTMLDivElement {
+  const root = el('div', {
+    className: 'dr-end-action-picker',
+    attrs: { role: 'group', 'aria-label': ariaLabel },
+  });
+  for (const opt of END_ACTION_ICON_OPTIONS) {
+    const value: EdgeEndAction | null = opt.value === '' ? null : opt.value;
+    const isActive = value === current;
+    const tile = el('button', {
+      className: isActive ? 'dr-end-action-tile dr-end-action-tile-active' : 'dr-end-action-tile',
+      attrs: {
+        type: 'button',
+        title: opt.label,
+        'aria-label': `${ariaLabel}: ${opt.label}${isActive ? '（選択中）' : ''}`,
+        'aria-pressed': String(isActive),
+      },
+    });
+    const iconEl = el('span', {
+      className: 'dr-end-action-tile-icon',
+      text: opt.icon,
+      attrs: { 'aria-hidden': 'true' },
+    });
+    const labelEl = el('span', { className: 'dr-end-action-tile-label', text: opt.label });
+    tile.append(iconEl, labelEl);
+    tile.addEventListener('click', () => onChange(value));
+    root.append(tile);
+  }
+  return root;
 }
 
 /**

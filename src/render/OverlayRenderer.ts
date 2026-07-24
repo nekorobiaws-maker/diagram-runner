@@ -10,8 +10,19 @@
 // （分裂前後を通じて「代表アクター」を固定する）。
 // round11: balloonsを全actor分の配列に拡張し、全レーン・全トラック分を描画するよう変更
 // （endEffectsと同じ「全actor分描く」流儀に統一。confetti/finaleBadgeは廃止）。
+// round: 待機中の重なりを可視化する「×N」バッジと、吹き出し表示のON/OFFトグルを追加。
+// いずれもプレビュー(main.ts)・GIF書き出し(exportGif.ts)の両方が同じdraw()を呼ぶ経路に
+// 乗るため、sceneAt由来の座標から計算する限り「プレビューで見たものがそのままGIFになる」が
+// 保たれる。
 
-import { DEFAULT_TRAIL_COLOR } from '../core/constants.ts';
+import {
+  ACTOR_CLUSTER_BADGE_FILL,
+  ACTOR_CLUSTER_BADGE_STROKE,
+  ACTOR_CLUSTER_BADGE_TEXT,
+  ACTOR_CLUSTER_RADIUS_PX,
+  DEFAULT_TRAIL_COLOR,
+} from '../core/constants.ts';
+import { clusterNearbyPoints } from '../core/actorCluster.ts';
 import type { ActorState, BalloonState, EdgePath, Pt, Scene } from '../core/types.ts';
 import type { CharacterManifestEntry } from './characterManifest.ts';
 import { drawDust, drawEndActionEffects, drawPulses, drawTrail } from './effects.ts';
@@ -40,6 +51,17 @@ export interface OverlayRenderOptions {
   edgePaths: readonly EdgePath[];
   /** 静止画キャラのボビングに使うPlayer論理時刻(秒) */
   time: number;
+  /**
+   * ラベル吹き出し（Scene.balloons）を描画するか（round: ヘッダのチェックボックスでON/OFF）。
+   * 省略時はtrue扱い（既定ON。E2E/旧呼び出し元との後方互換）。
+   */
+  showBalloons?: boolean;
+}
+
+/** ×N重なりバッジの対象1体分（クラスタリング用の座標＋バッジ位置計算に使うキャラ情報） */
+interface OverlapBadgeCandidate {
+  actor: ActorState;
+  character: OverlayCharacter;
 }
 
 export class OverlayRenderer {
@@ -57,7 +79,9 @@ export class OverlayRenderer {
    * 全レーン・全トラックのpulses → 全レーン・全トラックのtrail/dust →
    * 全レーン・全トラックのactors（プライマリレーンのscenes[0].actors[0]が最前面）→
    * 全レーン・全トラックのendEffects → 全レーン・全トラックのballoons（items順→scenes順→
-   * balloons配列順(actorIndex昇順)で決定的に描く。最前面レイヤ。round11でconfetti/finaleBadgeは廃止）。
+   * balloons配列順(actorIndex昇順)で決定的に描く。round11でconfetti/finaleBadgeは廃止）→
+   * 待機の重なり「×N」バッジ（最前面レイヤ。round: stationary=trueのactorのみ近接
+   * クラスタリングし、代表actorの頭上に描く）。
    */
   draw(items: readonly LaneRenderItem[], transform: Transform, options: OverlayRenderOptions): void {
     const ctx = this.canvas.getContext('2d');
@@ -72,7 +96,12 @@ export class OverlayRenderer {
     }
     for (const item of items) {
       for (const scene of item.scenes) {
-        drawTrail(ctx, scene.trail, transform, item.character?.entry.themeColor ?? DEFAULT_TRAIL_COLOR);
+        // round19: entry.noTrail指定キャラ（背景タイル系pixel-bg-*等）はパーティクルトレイルを
+        // 描かない。trail自体の生成（computeTrail）はキャラ非依存のためScene側では常に計算される
+        // が、ここ（描画側）でスキップすれば見た目だけ無効化できる（noTilt/noBobと同じ流儀）。
+        if (!item.character?.entry.noTrail) {
+          drawTrail(ctx, scene.trail, transform, item.character?.entry.themeColor ?? DEFAULT_TRAIL_COLOR);
+        }
         drawDust(ctx, scene.dust, transform);
       }
     }
@@ -100,9 +129,81 @@ export class OverlayRenderer {
       for (const scene of item.scenes) drawEndActionEffects(ctx, scene.endEffects, transform);
     }
 
-    for (const item of items) {
-      for (const scene of item.scenes) this.drawBalloons(ctx, scene.balloons, transform);
+    // round: ヘッダのチェックボックスでON/OFF（既定ON）。プレビュー/GIF共通のこのdraw()自体で
+    // 描画有無を分岐するため、両者は常に同じ見た目になる。
+    if (options.showBalloons ?? true) {
+      for (const item of items) {
+        for (const scene of item.scenes) this.drawBalloons(ctx, scene.balloons, transform);
+      }
     }
+
+    this.drawOverlapBadges(ctx, this.collectStationaryActors(items), transform);
+  }
+
+  /** stationary=trueの全actorを、描画に使うキャラ情報とセットで集める（レーン順→トラック順→actor順） */
+  private collectStationaryActors(items: readonly LaneRenderItem[]): OverlapBadgeCandidate[] {
+    const candidates: OverlapBadgeCandidate[] = [];
+    for (const item of items) {
+      if (!item.character) continue;
+      for (const scene of item.scenes) {
+        for (const actor of scene.actors) {
+          if (actor.stationary) candidates.push({ actor, character: item.character });
+        }
+      }
+    }
+    return candidates;
+  }
+
+  /**
+   * 待機中の重なりを「×N」バッジで可視化する（ユーザー要望）。
+   * stationary=trueのactor座標（モデル座標）だけをACTOR_CLUSTER_RADIUS_PX以内で近接
+   * クラスタリングし、2体以上まとまったクラスタの代表（indices[0]）の頭上にバッジを描く。
+   * 1体だけのクラスタは何も描かない。
+   */
+  private drawOverlapBadges(
+    ctx: CanvasRenderingContext2D,
+    candidates: readonly OverlapBadgeCandidate[],
+    transform: Transform,
+  ): void {
+    if (candidates.length < 2) return;
+    const points = candidates.map((c) => ({ x: c.actor.x, y: c.actor.y }));
+    const clusters = clusterNearbyPoints(points, ACTOR_CLUSTER_RADIUS_PX);
+    for (const cluster of clusters) {
+      if (cluster.indices.length < 2) continue;
+      const rep = candidates[cluster.indices[0]!]!;
+      const sp = modelToScreen({ x: rep.actor.x, y: rep.actor.y }, transform);
+      const entry = rep.character.entry;
+      // sprites.tsのdrawActor同様、entry.anchor.y*scaleがアンカーからキャラ画像上端までの
+      // オフセット（zoomScale=transform.scale倍）。そこからさらに少し余白を空けてバッジを置く。
+      const headOffsetPx = entry.anchor.y * entry.scale * transform.scale;
+      this.drawCountBadge(ctx, sp.x, sp.y - headOffsetPx - 6, cluster.indices.length);
+    }
+  }
+
+  /** 「×N」ピル型バッジ（BRANCH_BADGE系と同じ濃色地+白文字。ステージ背景は両テーマ共通で白固定のため配色は据え置きでよい） */
+  private drawCountBadge(ctx: CanvasRenderingContext2D, x: number, y: number, count: number): void {
+    const text = `×${count}`;
+    const height = 16;
+    const paddingX = 6;
+
+    ctx.save();
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const textWidth = ctx.measureText(text).width;
+    const width = textWidth + paddingX * 2;
+
+    ctx.fillStyle = ACTOR_CLUSTER_BADGE_FILL;
+    ctx.strokeStyle = ACTOR_CLUSTER_BADGE_STROKE;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x - width / 2, y - height / 2, width, height, height / 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = ACTOR_CLUSTER_BADGE_TEXT;
+    ctx.fillText(text, x, y + 0.5);
+    ctx.restore();
   }
 
   /**

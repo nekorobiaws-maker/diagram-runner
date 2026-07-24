@@ -19,3 +19,19 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   }
   return node;
 }
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/**
+ * SVG要素の組み立て用ヘルパー（round17）。el()はdocument.createElementのみのため
+ * SVGタグ（svg/path等）はcreateElementNSでないと正しく生成できない。innerHTML禁止方針は
+ * SVGにも適用するため、el()と対になるDOM APIベースの組み立て手段としてここに新設する。
+ */
+export function svgEl<K extends keyof SVGElementTagNameMap>(
+  tag: K,
+  attrs: Record<string, string> = {},
+): SVGElementTagNameMap[K] {
+  const node = document.createElementNS(SVG_NS, tag) as SVGElementTagNameMap[K];
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  return node;
+}

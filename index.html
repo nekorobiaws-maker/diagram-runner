@@ -3,7 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Diagram Runner</title>
+    <meta name="description" content="draw.io図面をアップロードすると、矢印の経路をキャラクターが自動で走り回るアニメーションを再生し、GIFとして書き出せるWebアプリです。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Diagram Runner" />
+    <meta property="og:title" content="Diagram Runner" />
+    <meta property="og:description" content="draw.io図面をアップロードすると、矢印の経路をキャラクターが自動で走り回るアニメーションを再生し、GIFとして書き出せるWebアプリです。" />
+    <meta property="og:url" content="https://nekorobiaws-maker.github.io/diagram-runner/" />
+    <meta property="og:image" content="https://nekorobiaws-maker.github.io/diagram-runner/ogp.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="675" />
+    <meta name="twitter:card" content="summary_large_image" />
     <script>
       // round15: ダークモードFOUC対策。CSSが先に適用されmain.tsが起動するまでの一瞬
       // ライトで描画されるのを防ぐため、保存済みテーマをここで先行適用する
@@ -74,14 +86,27 @@
         startup: {},
       };
     </script>
-    <script src="%BASE_URL%vendor/viewer.min.js"></script>
+    <!--
+      round17: このscript srcには、上のwindow.SHAPES_PATH等で使っているbase置換プレースホルダー
+      （文字列にすると本コメントごとVite側の置換対象になってしまうためここでは直接書かない）を使わず、
+      ルート絶対パス（/vendor/...）を直書きする。
+      理由: Viteのdevサーバーは、HTML内でsrc/href属性が「/」始まりのときbaseを自動で前置する
+      機能を持つ（下のmoduleスクリプト src="/src/main.ts" がプレースホルダー無しで動いているのは
+      このため）。これとプレースホルダー置換（index.html内テキストの展開）を両方素通しさせると、
+      devサーバーでのみ base が二重に付き（例: /moveing_drawio/moveing_drawio/vendor/...）、
+      vendorスクリプトが404→waitForVendorReadyのタイムアウトで図が描画できなくなる
+      （buildの成果物ではプレースホルダー置換のみが効き二重化しないため、本番buildとpreviewでは
+      再現しない。vite buildとdevサーバーの副作用差分がdevでのみ露呈するケース）。ルート絶対パス
+      直書きなら自動前置1回だけで済み、dev/build両方で正しい1回だけのbase付与になる。
+    -->
+    <script src="/vendor/viewer.min.js"></script>
     <script>
       // viewer.min.jsロード直後・レンダリング開始前にNO_FOを適用する骨格。
       if (window.DIAGRAM_RUNNER_NO_FO && window.mxClient) {
         window.mxClient.NO_FO = true;
       }
     </script>
-    <script src="%BASE_URL%vendor/shapes-14-6-5.min.js"></script>
+    <script src="/vendor/shapes-14-6-5.min.js"></script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

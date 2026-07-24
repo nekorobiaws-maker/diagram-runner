@@ -9,7 +9,7 @@
 // このモジュールのキャッシュに登録するだけで同じloadCharacterImage経路に乗る
 // （こちらもsheet:null＋アップロード画像登録という構造は変えていない）。
 
-import { clamp, lerp } from '../core/mathUtils.ts';
+import { clamp } from '../core/mathUtils.ts';
 import type { ActorState } from '../core/types.ts';
 import type { CharacterManifestEntry } from './characterManifest.ts';
 
@@ -82,44 +82,42 @@ export interface DrawActorOptions {
   zoomScale: number;
   /**
    * エッジ終了アクション演出中の状態（round3 機能7）。kind==='defeat'のとき、
-   * キャラ自身に回転→傾き倒れ→ポップ復帰のやられ演出を追加で掛ける。
+   * キャラ自身に足元支点のグラグラ揺れ（ロッキング）演出を追加で掛ける
+   * （round20: 回転(スピン)→傾き倒れ→ポップ復帰から変更。DESIGN.md round3計画 §8参照）。
    */
   effect?: ActorState['effect'];
 }
-
-const DEFEAT_SPIN_END = 0.5;
-const DEFEAT_FALL_END = 0.85;
-const DEFEAT_TILT_RAD = (75 * Math.PI) / 180;
 
 /** 喜び(joy)演出のキャラ本体ジャンプ回数・高さ（round11）。waitBobYと同様sprites.ts側の見た目オフセット */
 const JOY_JUMP_COUNT = 2;
 const JOY_JUMP_HEIGHT_PX = 9;
 
+/** やられる(defeat)演出のグラグラ揺れ（round20）: 最大振れ角・往復回数・減衰の強さ */
+const DEFEAT_SHAKE_MAX_DEG = 13;
+const DEFEAT_SHAKE_MAX_RAD = (DEFEAT_SHAKE_MAX_DEG * Math.PI) / 180;
+const DEFEAT_SHAKE_CYCLES = 4;
+const DEFEAT_SHAKE_DECAY_POWER = 2;
+
 /**
- * やられる(defeat)演出のキャラ自身への追加変形（round3 機能7 / DESIGN.md round3計画 §8）。
- * 0〜0.5: 2回転（easeOutQuad）／0.5〜0.85: 傾き75°+scaleY0.5へ倒れる／
- * 0.85〜1.0: ポップ復帰（傾き・scaleYが1へ戻る）。progressのみに依存する決定的な計算。
+ * やられる(defeat)演出のキャラ自身への追加回転（round20 / DESIGN.md round3計画 §8）。
+ * 足元（drawActorのtranslate原点＝entry.anchor基準の接地点）を支点に、
+ * ±DEFEAT_SHAKE_MAX_RADを上限としたsin波の首振りを(1-p)^DEFEAT_SHAKE_DECAY_POWERで
+ * 減衰させる「グラグラ揺れ」。p=0では振幅0（sin項が0）、p=1では減衰項が0になるため、
+ * どちらの端でも回転0＝区間前後の通常ポーズと滑らかに繋がる。progressのみに依存する
+ * 決定的な計算（乱数は使わない。回転させず反転のみという基本方針の例外はdefeat中のみ）。
  */
-function defeatTransform(progress: number): { rotation: number; scaleY: number } {
+function defeatShakeRotation(progress: number): number {
   const p = clamp(progress, 0, 1);
-  if (p <= DEFEAT_SPIN_END) {
-    const u = p / DEFEAT_SPIN_END;
-    const eased = 1 - (1 - u) * (1 - u); // easeOutQuad
-    return { rotation: eased * Math.PI * 4, scaleY: 1 };
-  }
-  if (p <= DEFEAT_FALL_END) {
-    const u = (p - DEFEAT_SPIN_END) / (DEFEAT_FALL_END - DEFEAT_SPIN_END);
-    return { rotation: lerp(0, DEFEAT_TILT_RAD, u), scaleY: lerp(1, 0.5, u) };
-  }
-  const u = (p - DEFEAT_FALL_END) / (1 - DEFEAT_FALL_END);
-  return { rotation: lerp(DEFEAT_TILT_RAD, 0, u), scaleY: lerp(0.5, 1, u) };
+  const envelope = Math.pow(1 - p, DEFEAT_SHAKE_DECAY_POWER);
+  return Math.sin(p * DEFEAT_SHAKE_CYCLES * Math.PI * 2) * DEFEAT_SHAKE_MAX_RAD * envelope;
 }
 
 /**
  * Scene.actorをキャラ画像でcanvasに描画する（コマ・反転・ボビング・影。DESIGN.md §8.4）。
  * 「回転させず反転のみ」: facingの符号でscaleX相当の反転のみ行い、回転はしない
  * （rotationMode:'flip'固定。'tangent'は将来拡張の枠のみ。DESIGN.md §8.4）。
- * round3: kind==='defeat'の間だけdefeatTransform()による追加回転・スケールを重ねる。
+ * round3: kind==='defeat'の間だけdefeatShakeRotation()による足元支点の追加回転を重ねる
+ * （round20でグラグラ揺れに変更。スケールは変形しない）。
  */
 export function drawActor(opts: DrawActorOptions): void {
   const { ctx, image, entry, x, y, facing, spriteFrame, squash, airborne, time, zoomScale, effect } = opts;
@@ -135,12 +133,12 @@ export function drawActor(opts: DrawActorOptions): void {
   const flip = facing * (entry.baseFacing ?? 1);
 
   // 静止画キャラのみsin波ボビング＋進行方向への傾き（DESIGN.md §8.4）。airborne中は付けない
-  const bobY = isStatic && !airborne ? Math.sin((time / 0.4) * Math.PI * 2) * 3 : 0;
-  const tilt = isStatic ? (facing * 8 * Math.PI) / 180 : 0;
+  // round18: entry.noBob/noTilt指定時はそれぞれのオフセットを0に固定し、線上を純粋にスライド
+  // するだけの見た目にする（背景タイル系pixel-bg-*等、既存キャラに影響しない不透明なオプトイン）。
+  const bobY = isStatic && !airborne && !entry.noBob ? Math.sin((time / 0.4) * Math.PI * 2) * 3 : 0;
+  const tilt = isStatic && !entry.noTilt ? (facing * 8 * Math.PI) / 180 : 0;
 
-  const defeat = effect?.kind === 'defeat' ? defeatTransform(effect.progress) : null;
-  const extraRotation = defeat?.rotation ?? 0;
-  const extraScaleY = defeat?.scaleY ?? 1;
+  const extraRotation = effect?.kind === 'defeat' ? defeatShakeRotation(effect.progress) : 0;
 
   // 待機(wait)演出（round5補足）: キャラ種別を問わず2.0秒で2往復するボビングを追加する。
   // sin波なのでprogress=0/1でオフセット0＝区間の入り・抜けが滑らか。
@@ -170,7 +168,12 @@ export function drawActor(opts: DrawActorOptions): void {
   ctx.save();
   ctx.translate(x, y + bobY + waitBobY + joyJumpY);
   ctx.rotate(tilt + extraRotation);
-  ctx.scale(flip, squash * extraScaleY);
+  ctx.scale(flip, squash);
+  // round17: ピクセルアート素材（Kenney「Pixel Platformer」24pxタイル等）は拡大描画時に
+  // バイリニア補間でぼやけるため、entry.pixelArt指定時のみnearest-neighbor描画に切り替える。
+  // save/restoreの対象（canvas描画状態）にimageSmoothingEnabledも含まれるため、この
+  // save()ブロックを抜けると自動的に既定値へ戻る（他キャラの描画に影響しない）。
+  if (entry.pixelArt) ctx.imageSmoothingEnabled = false;
   ctx.drawImage(image, sx, 0, entry.frameW, entry.frameH, -anchorX, -anchorY, drawW, drawH);
   ctx.restore();
 }

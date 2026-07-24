@@ -21,6 +21,7 @@ function makeConfig(): RouteConfig {
       { id: 'lane-3', name: 'レーン3', characterId: null, edgeIds: ['eDE'], speed: 1, actorCount: 1 },
     ],
     defaultActorCount: 1,
+    parallelEdgeIds: new Set<string>(),
   };
 }
 

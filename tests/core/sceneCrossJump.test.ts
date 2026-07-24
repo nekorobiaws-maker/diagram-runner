@@ -75,7 +75,9 @@ describe('sceneAt: 交差ジャンプ（round3 機能6）', () => {
     const mid = edgeSeg.t0 + (edgeSeg.t1 - edgeSeg.t0) / 2;
 
     const before = sceneAt(mid, timeline, SEED);
-    sceneAt(timeline.totalDuration - 0.01, timeline, SEED); // finale区間を経由（状態を持たないことの確認）
+    // round: FINALE_DURATION=0のため終端付近はfinale区間ではなくエッジ終盤になるが、
+    // 「別の時刻を経由してから戻っても同じSceneになる（状態を持たない）」という検証意図は不変
+    sceneAt(timeline.totalDuration - 0.01, timeline, SEED);
     sceneAt(0.001, timeline, SEED);
     const after = sceneAt(mid, timeline, SEED);
 

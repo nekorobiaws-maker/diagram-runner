@@ -270,7 +270,10 @@ a:focus-visible {
   cursor: not-allowed;
 }
 
-/* --- ドロップゾーン --- */
+/* --- ドロップゾーン（round17: 依頼2で全面再設計。§UX改善参照） ---
+   実際のドラッグ&ドロップ受付領域は従来どおり画面いっぱいの.dr-dropzoneのまま広く保ち
+   （dragover時は全体をうっすら色づけ）、中央に「点線枠+アイコン+説明文」の明確な
+   視覚ターゲット(.dr-dropzone-card)を1つ置く。カード自体が<label>でfileInputを内包する。 */
 
 .dr-dropzone {
   flex: 1;
@@ -278,31 +281,92 @@ a:focus-visible {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: 14px;
   margin: 20px;
-  background: var(--dr-surface);
-  border: 2px dashed var(--dr-border-strong);
   border-radius: 16px;
-  transition: border-color 0.15s, background 0.15s;
+  background: var(--dr-bg);
+  transition: background 0.15s;
 }
 
 .dr-dropzone.dragover {
-  border-color: var(--dr-accent);
-  background: color-mix(in srgb, var(--dr-accent) 6%, transparent);
+  background: color-mix(in srgb, var(--dr-accent) 8%, var(--dr-bg));
 }
 
-.dr-dropzone p {
-  margin: 0;
-  color: var(--dr-text-sub);
-}
-
-.dr-file-label {
-  font-size: 12px;
-  color: var(--dr-text-sub);
+.dr-dropzone-card {
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(420px, calc(100% - 40px));
+  padding: 40px 32px;
+  background: var(--dr-surface);
+  border: 2px dashed var(--dr-border-strong);
+  border-radius: 16px;
+  color: var(--dr-text-muted);
   cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, transform 0.15s;
+}
+
+.dr-dropzone-card:hover {
+  border-color: var(--dr-link);
+  color: var(--dr-text-sub);
+}
+
+.dr-dropzone-card:focus-within {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 2px;
+}
+
+/* dragover中はカード側もアクセントで強調し、外側全体のハイライトと合わせて
+   「ここに落とす」ターゲットを二重に分かりやすくする */
+.dr-dropzone.dragover .dr-dropzone-card {
+  border-color: var(--dr-accent);
+  background: color-mix(in srgb, var(--dr-accent) 8%, var(--dr-surface));
+  color: var(--dr-accent-hover);
+  transform: scale(1.02);
+}
+
+.dr-dropzone-card input[type='file'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dr-dropzone-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--dr-text);
+  text-align: center;
+}
+
+.dr-dropzone-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--dr-text-muted);
+  text-align: center;
+}
+
+.dr-dropzone-or {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--dr-text-muted);
+  text-transform: uppercase;
+}
+
+.dr-dropzone-sample-btn {
+  padding: 8px 24px;
 }
 
 .dr-status {
+  margin: 0;
   min-height: 1.2em;
   font-size: 12px;
   color: var(--dr-danger);
@@ -1409,6 +1473,48 @@ a:focus-visible {
   pointer-events: none;
 }
 
+/* round: アップロードキャラの左右反転トグル（ui/charPicker.ts buildFlipButton）。
+   タイル本体(.dr-icon-tile)の右下角に小さく重ねて配置する。 */
+.dr-icon-tile-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.dr-icon-tile-flip-btn {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--dr-border-strong);
+  background: var(--dr-surface);
+  color: var(--dr-text-sub);
+  font-size: 9px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dr-icon-tile-flip-btn:hover {
+  border-color: var(--dr-link);
+  color: var(--dr-link);
+}
+
+.dr-icon-tile-flip-btn[aria-pressed='true'] {
+  border-color: var(--dr-link);
+  background: var(--dr-selected-bg);
+  color: var(--dr-link);
+}
+
+.dr-icon-tile-flip-btn:focus-visible {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 1px;
+}
+
 /* --- キャラクター選択パレット（round13: キャンバスカードヘッダへ移設。旧charBar・
    サイドバーextraSection/フッタはいずれも廃止） --- */
 
@@ -1938,6 +2044,16 @@ a:focus-visible {
   line-height: 1.4;
 }
 
+/* round: 並走トグル（レーンセクションの順序ステッパー直下）。toggle-row/hintは既存クラスを再利用する */
+.dr-edge-popover-parallel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--dr-border-weak);
+}
+
 .dr-edge-popover-link-btn {
   align-self: flex-start;
   border: none;
@@ -2058,6 +2174,59 @@ a:focus-visible {
   text-align: center;
   font-size: 12px;
   color: var(--dr-text);
+}
+
+/* round16: 終了アクションのアイコン選択式ピッカー（EdgePopover専用。旧`<select>`を置換）。
+   ポップオーバー幅280px・内側パディング12px×2を踏まえ、3列グリッドで7択（なし＋6種）を
+   2〜3行に収める（.dr-icon-tileと違いアイコン+ラベルの2段構成のため、専用クラスとして新設）。 */
+.dr-end-action-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.dr-end-action-tile {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 2px;
+  border-radius: var(--dr-radius-card);
+  border: 1px solid var(--dr-border);
+  background: var(--dr-surface);
+  color: var(--dr-text-sub);
+  cursor: pointer;
+}
+
+.dr-end-action-tile:hover {
+  border-color: var(--dr-link);
+  color: var(--dr-text);
+}
+
+.dr-end-action-tile:focus-visible {
+  outline: 2px solid var(--dr-link);
+  outline-offset: 2px;
+}
+
+.dr-end-action-tile-active {
+  border: 2px solid var(--dr-link);
+  background: var(--dr-selected-bg);
+  color: var(--dr-text);
+}
+
+.dr-end-action-tile-icon {
+  font-size: 17px;
+  line-height: 1;
+}
+
+.dr-end-action-tile-label {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .dr-edge-popover-nav {
@@ -2297,6 +2466,14 @@ a:focus-visible {
 
 .dr-route-edge-row[data-status='disabled'] .dr-route-edge-row-badge {
   opacity: 0.6;
+}
+
+.dr-route-edge-row-parallel {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dr-link);
+  margin-left: -4px;
 }
 
 .dr-route-edge-row-chip {
@@ -2546,4 +2723,92 @@ a:focus-visible {
 .dr-selection-bar-primary-btn {
   width: 100%;
   text-align: center;
+}
+
+/* === 初回チュートリアル（round17 依頼3） ===
+   スクリム（暗転）はテーマに関わらず固定のrgba値を使う（.dr-export-overlayと同じ既存流儀。
+   L1693付近参照）。カード本体は--dr-*トークン参照のみでダーク自動対応する。 */
+.dr-tutorial-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+}
+
+.dr-tutorial-spotlight-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.dr-tutorial-spotlight {
+  position: fixed;
+  border-radius: 12px;
+  box-shadow: 0 0 0 9999px rgba(10, 14, 20, 0.65);
+  transition: left 0.2s ease, top 0.2s ease, width 0.2s ease, height 0.2s ease;
+}
+
+.dr-tutorial-fallback-dim {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 14, 20, 0.65);
+}
+
+.dr-tutorial-card {
+  position: fixed;
+  z-index: 1;
+  width: min(340px, calc(100vw - 32px));
+  border-radius: var(--dr-radius-card);
+  background: var(--dr-surface);
+  border: 1px solid var(--dr-border);
+  box-shadow: var(--dr-shadow-popover);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dr-tutorial-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--dr-text);
+}
+
+.dr-tutorial-body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--dr-text-sub);
+}
+
+.dr-tutorial-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+/* ヘッダの「?」再表示ボタン（テーマ切替ボタンと同じネイビーナビ用ゴーストボタン） */
+.dr-tutorial-help-btn {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-family: inherit;
+  background: transparent;
+  border: 1px solid var(--dr-nav-divider);
+  color: #d1d5db;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dr-tutorial-help-btn:hover,
+.dr-tutorial-help-btn:focus-visible {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
 }

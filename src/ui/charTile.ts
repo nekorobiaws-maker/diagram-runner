@@ -29,6 +29,9 @@ export function renderCharThumbnail(
   const fit = Math.min(px / entry.frameW, px / entry.frameH);
   const dw = entry.frameW * fit;
   const dh = entry.frameH * fit;
+  // round17: ピクセルアート素材はサムネイルもnearest-neighbor描画にする（drawActorと同じ理由）。
+  // このcanvasは呼び出しのたびに新規生成される使い切りのため、save/restoreせず直接設定してよい。
+  if (entry.pixelArt) ctx.imageSmoothingEnabled = false;
   ctx.drawImage(image, 0, 0, entry.frameW, entry.frameH, (px - dw) / 2, (px - dh) / 2, dw, dh);
   return canvas;
 }

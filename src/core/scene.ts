@@ -97,6 +97,31 @@ function resolveFinaleOrigin(segments: readonly TimelineSegment[], finaleIdx: nu
   return { x: 0, y: 0 }; // 全セグメントがfinaleのみ等、位置を導けない特殊ケースの最終フォールバック
 }
 
+/**
+ * セグメントの開始座標（=そのセグメントに入る直前にキャラがいる位置）。finaleはnull
+ * （segmentEndPointと対の関数。round: 並走のスタッガー開始（lanes.tsのprependIdle）が
+ * トラック先頭に足す待機区間の静止位置を求めるためexportする）。
+ */
+export function segmentStartPoint(seg: TimelineSegment): Pt | null {
+  switch (seg.kind) {
+    case 'edge': {
+      const first = seg.edge.points[0];
+      return first ? { x: first.x, y: first.y } : null;
+    }
+    case 'pause':
+      return seg.at;
+    case 'transit':
+    case 'hop':
+      return seg.from;
+    case 'action':
+      return seg.at;
+    case 'idle':
+      return seg.at;
+    case 'finale':
+      return null;
+  }
+}
+
 // --- 位置・squash・airborne -------------------------------------------------
 
 interface Kinematics {
@@ -104,6 +129,8 @@ interface Kinematics {
   y: number;
   squash: number;
   airborne: boolean;
+  /** 静止セグメント（pause/action/idle/finale）内か（round: ×N重なりバッジ用） */
+  stationary: boolean;
   segIndex: number;
 }
 
@@ -140,9 +167,9 @@ function kinematicsAt(timeline: Timeline, tt: number): Kinematics {
       const { point } = pointAtPolyline(seg.edge.points, distance);
       const jump = crossJumpOffsetAt(seg.edge.jumpWindows, distance);
       if (jump) {
-        return { x: point.x, y: point.y - jump.dy, squash: jump.squash, airborne: true, segIndex: idx };
+        return { x: point.x, y: point.y - jump.dy, squash: jump.squash, airborne: true, stationary: false, segIndex: idx };
       }
-      return { x: point.x, y: point.y, squash: 1, airborne: false, segIndex: idx };
+      return { x: point.x, y: point.y, squash: 1, airborne: false, stationary: false, segIndex: idx };
     }
     case 'transit': {
       const dur = seg.t1 - seg.t0;
@@ -152,6 +179,7 @@ function kinematicsAt(timeline: Timeline, tt: number): Kinematics {
         y: lerp(seg.from.y, seg.to.y, frac),
         squash: 1,
         airborne: false,
+        stationary: false,
         segIndex: idx,
       };
     }
@@ -163,20 +191,20 @@ function kinematicsAt(timeline: Timeline, tt: number): Kinematics {
       const dist = Math.hypot(seg.to.x - seg.from.x, seg.to.y - seg.from.y);
       const height = Math.min(HOP_HEIGHT_MAX, dist * HOP_HEIGHT_RATIO);
       const { dy, squash } = jumpArc(u, height);
-      return { x: baseX, y: baseY - dy, squash, airborne: true, segIndex: idx };
+      return { x: baseX, y: baseY - dy, squash, airborne: true, stationary: false, segIndex: idx };
     }
     case 'action': {
-      return { x: seg.at.x, y: seg.at.y, squash: 1, airborne: false, segIndex: idx };
+      return { x: seg.at.x, y: seg.at.y, squash: 1, airborne: false, stationary: true, segIndex: idx };
     }
     case 'pause': {
-      return { x: seg.at.x, y: seg.at.y, squash: 1, airborne: false, segIndex: idx };
+      return { x: seg.at.x, y: seg.at.y, squash: 1, airborne: false, stationary: true, segIndex: idx };
     }
     case 'idle': {
-      return { x: seg.at.x, y: seg.at.y, squash: 1, airborne: false, segIndex: idx };
+      return { x: seg.at.x, y: seg.at.y, squash: 1, airborne: false, stationary: true, segIndex: idx };
     }
     case 'finale': {
       const at = resolveFinaleOrigin(segments, idx);
-      return { x: at.x, y: at.y, squash: 1, airborne: false, segIndex: idx };
+      return { x: at.x, y: at.y, squash: 1, airborne: false, stationary: true, segIndex: idx };
     }
   }
 }
@@ -361,6 +389,7 @@ function actorSnapshotAt(
     spriteFrame: Math.floor(distance / STRIDE_PX),
     squash: kin.squash,
     airborne: kin.airborne,
+    stationary: kin.stationary,
     effect: actionEffectFromSeg(seg, tt),
   };
   const balloon = balloonFromSeg(seg, tt, kin.x, kin.y);
@@ -453,7 +482,16 @@ function computeDust(timeline: Timeline, tt: number, seed: number): Scene['dust'
 // --- sceneAt本体 ------------------------------------------------------------
 
 function emptyScene(): Scene {
-  const actor: ActorState = { x: 0, y: 0, facing: 1, spriteFrame: 0, squash: 1, airborne: false, effect: null };
+  const actor: ActorState = {
+    x: 0,
+    y: 0,
+    facing: 1,
+    spriteFrame: 0,
+    squash: 1,
+    airborne: false,
+    stationary: false,
+    effect: null,
+  };
   return {
     actor,
     actors: [actor],
@@ -532,6 +570,7 @@ export function sceneAt(
     spriteFrame,
     squash: kin.squash,
     airborne: kin.airborne,
+    stationary: kin.stationary,
     effect,
   };
   const actors: ActorState[] = [actor];

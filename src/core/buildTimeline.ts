@@ -1,14 +1,24 @@
 // EdgePath[] + TourPlan → TimelineSegment[]（DESIGN.md §7⑤ / §8.2）。
 // DOM非依存の純粋関数。
 //
-// 並び: 各エッジについて [ (transit|hop|なし) → edge → pause ] を繰り返し、
-// 最後に finale を1本追加する。
+// 並び: 各エッジについて [ (transit|hop|なし) → edge → pause → (endActions指定時のみaction) ] を
+// 繰り返し、最後に finale を1本追加する。
+// - finale自体はFINALE_DURATION=0（round: 到着後にその場へ残留しない仕様。constants.ts参照）の
+//   ため区間長ゼロの通過点になり、到達後は即座に次の周回（ループ）へ移る。endActionsが設定された
+//   エッジではaction区間（END_ACTION_DURATION/WAIT_ACTION_DURATION）がその前に挟まり、演出が
+//   終わってから同様に即消える。
 // - transit/hopの判定は接続点の座標差ではなくノードidの比較で行う
 //   （座標の微差で判定すると同一ノード通過でも全遷移がジャンプになるため。DESIGN.md §8.2）。
 //   前エッジのtargetIdと次エッジのsourceIdが同一ならtransit、異なればhop。
 // - 浮遊エッジ（source/target idが欠落）間のみ、座標距離が
 //   FLOATING_HOP_THRESHOLD_PXを超える場合にhop扱いにする。
 // - pauseはtargetIdを持つエッジ（＝ノードに到達した）の後にのみ挿入する。
+// - round: 'exit'（終了）が設定されたエッジは、走行順(tourPlan.edgeOrder)上で最初に現れた
+//   時点でそれ以降のエッジを一切含めない（トラックそのものを打ち切る）。'exit'自体は
+//   action区間を生成しない（演出なしで即消える。他の6種のactionと違いendActionDurationの
+//   対象外）。さらにround: 'exit'が設定されたエッジの直後は、targetIdの有無にかかわらず
+//   pause（到達ぽよん。NODE_PAUSE秒）も生成しない。到達後に一瞬でも留まると「即座に消える」
+//   意図に反するため、edge区間が終わった時刻＝トラック終端（finaleへ直結）になる。
 
 import {
   END_ACTION_DURATION,
@@ -86,12 +96,19 @@ export function buildTimeline(
   }
 
   const endActions = opts?.endActions;
+
+  // round: 「終了」（'exit'）が設定されたエッジで、このトラックのタイムラインを打ち切る。
+  // 走行順で最初に現れた'exit'エッジまで（それ自身を含む）だけを実際に走行させ、
+  // それ以降のエッジは一切走らない（ユーザーの意図どおり「そこでルートを終了する」）。
+  const exitIndex = endActions ? orderedEdges.findIndex((e) => endActions.get(e.id) === 'exit') : -1;
+  const effectiveEdges = exitIndex === -1 ? orderedEdges : orderedEdges.slice(0, exitIndex + 1);
+
   const segments: TimelineSegment[] = [];
   let t = 0;
 
-  orderedEdges.forEach((edge, i) => {
+  effectiveEdges.forEach((edge, i) => {
     if (i > 0) {
-      const prev = orderedEdges[i - 1]!;
+      const prev = effectiveEdges[i - 1]!;
       const link = classifyLink(prev, edge);
       const from = prev.points[prev.points.length - 1]!;
       const to = edge.points[0]!;
@@ -112,14 +129,18 @@ export function buildTimeline(
     segments.push({ kind: 'edge', edge, t0: t, t1: t + dur });
     t += dur;
 
-    if (edge.targetId != null) {
+    const action = endActions?.get(edge.id);
+    const isExit = action === 'exit';
+
+    // round: 'exit'が設定されたエッジは即座に消える仕様のため、到達ぽよん(pause)も生成しない。
+    if (edge.targetId != null && !isExit) {
       const at = edge.points[edge.points.length - 1]!;
       segments.push({ kind: 'pause', nodeId: edge.targetId, at, t0: t, t1: t + NODE_PAUSE });
       t += NODE_PAUSE;
     }
 
-    const action = endActions?.get(edge.id);
-    if (action) {
+    // round: 'exit'は演出を持たない特殊値（即消え）のため、action区間は生成しない。
+    if (action && !isExit) {
       const at = edge.points[edge.points.length - 1]!;
       const dur = endActionDuration(action);
       segments.push({ kind: 'action', action, edgeId: edge.id, at, t0: t, t1: t + dur });

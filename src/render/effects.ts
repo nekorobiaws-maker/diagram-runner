@@ -160,7 +160,7 @@ function drawWriteEffect(
   ctx.restore();
 }
 
-/** やられる(defeat): 黄色い星4つが頭上を楕円軌道で周回する（キャラ自身の回転・傾きはsprites.tsが担当） */
+/** やられる(defeat): 黄色い星4つが頭上を楕円軌道で周回する（キャラ自身のグラグラ揺れはsprites.tsが担当） */
 function drawDefeatEffect(
   ctx: CanvasRenderingContext2D,
   effect: Scene['endEffects'][number],
@@ -400,6 +400,11 @@ export function drawEndActionEffects(
         break;
       case 'joy':
         drawJoyEffect(ctx, effect, transform);
+        break;
+      case 'exit':
+        // round: 「終了」は演出を持たない特殊値。buildTimeline.tsがactionセグメント自体を
+        // 生成しないため実際には到達しないが、EdgeEndActionのnever網羅チェックのため
+        // ケース自体は用意しておく（何も描かない）。
         break;
       default:
         effect.kind satisfies never;

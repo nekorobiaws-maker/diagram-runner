@@ -87,8 +87,12 @@ export async function buildUserCharacterEntry(file: File): Promise<UserCharacter
     anchor: { x: w / 2, y: h - 2 },
     scale: DISPLAY_SCALE,
     type: 'static',
-    baseFacing: 1,
+    // round: 組み込みキャラ（Kenney Cube Pets等）は全て「左向き素材+baseFacing:-1」の流儀
+    // （characterManifest.tsのbaseFacing JSDoc参照）。アップロード画像もこの流儀に合わせて
+    // 既定を-1にする（右向き素材の場合はcharPicker.tsの反転トグルで1に切り替えられる）。
+    baseFacing: -1,
     themeColor: '#FFB74D',
+    isUploaded: true,
   };
   return { entry, image: canvas };
 }

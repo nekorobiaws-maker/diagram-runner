@@ -27,19 +27,21 @@ describe('待機中のジャンプ抑止', () => {
   const eJ = mk('eJ', 'A', 'B', [{ x: 0, y: 0 }, { x: 200, y: 0 }], [{ start: 50, end: 150 }]);
   const timeline = buildTimeline([eJ], { version: 1, edgeOrder: ['eJ'] }, { endActions: new Map<string, EdgeEndAction>([['eJ', 'wait']]) });
 
-  it('前提: エッジ走行中はジャンプ窓内でairborne=trueになる（抑止対象が実在する）', () => {
+  it('前提: エッジ走行中はジャンプ窓内でairborne=trueになる（抑止対象が実在する）。stationaryもfalse', () => {
     const edgeSeg = timeline.segments.find((s) => s.kind === 'edge')!;
     const mid = sceneAt((edgeSeg.t0 + edgeSeg.t1) / 2, timeline, SEED);
     expect(mid.actor.airborne).toBe(true);
+    expect(mid.actor.stationary).toBe(false);
   });
 
-  it('待機(action)区間中はジャンプ窓に関係なくairborne=false・y不変（終端に静止）', () => {
+  it('待機(action)区間中はジャンプ窓に関係なくairborne=false・y不変（終端に静止）。stationary=true', () => {
     const actionSeg = timeline.segments.find((s) => s.kind === 'action')!;
     for (const f of [0.01, 0.5, 0.99]) {
       const sc = sceneAt(actionSeg.t0 + (actionSeg.t1 - actionSeg.t0) * f, timeline, SEED);
       expect(sc.actor.airborne).toBe(false);
       expect(sc.actor.y).toBeCloseTo(0, 9); // 跳ねない
       expect(sc.actor.x).toBeCloseTo(200, 5); // 終端に固定
+      expect(sc.actor.stationary).toBe(true);
     }
   });
 

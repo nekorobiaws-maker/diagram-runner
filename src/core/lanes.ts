@@ -32,6 +32,7 @@ import type {
 import {
   ALTERNATING_VARIANT_MAX,
   DEFAULT_TRAFFIC_COUNT,
+  PARALLEL_STAGGER_SECONDS,
   SIMULTANEOUS_RAW_ENUM_MAX,
   SIMULTANEOUS_TRACK_MAX,
   TRAFFIC_COUNT_MAX,
@@ -60,6 +61,7 @@ export function defaultRouteConfig(edges: readonly EdgePath[]): RouteConfig {
       },
     ],
     defaultActorCount: DEFAULT_TRAFFIC_COUNT,
+    parallelEdgeIds: new Set<string>(),
   };
 }
 
@@ -125,6 +127,18 @@ function nextLaneId(lanes: readonly LaneDef[]): string {
   return `lane-${max + 1}`;
 }
 
+/**
+ * 並走フラグ集合からedgeIdsを取り除いた新しいSetを返す（1件も含まれていなければ元の参照を
+ * そのまま返し、余計なコピーを避ける）。moveEdge/moveEdgesToLane/removeLaneが共通で使う。
+ */
+function clearParallelFlags(parallelEdgeIds: ReadonlySet<string>, edgeIds: readonly string[]): ReadonlySet<string> {
+  const toClear = edgeIds.filter((id) => parallelEdgeIds.has(id));
+  if (toClear.length === 0) return parallelEdgeIds;
+  const next = new Set(parallelEdgeIds);
+  for (const id of toClear) next.delete(id);
+  return next;
+}
+
 /** 新規レーンを追加する。名前・idは既存の最大N+1から決定的に採番する */
 export function addLane(config: RouteConfig): RouteConfig {
   const id = nextLaneId(config.lanes);
@@ -141,7 +155,10 @@ export function addLane(config: RouteConfig): RouteConfig {
   return { ...config, lanes: [...config.lanes, newLane] };
 }
 
-/** レーンを削除する。lanes[0]（既定レーン）は削除不可（no-op）。所属エッジはlanes[0]末尾へ返却する */
+/**
+ * レーンを削除する。lanes[0]（既定レーン）は削除不可（no-op）。所属エッジはlanes[0]末尾へ返却する。
+ * 並走フラグ（round）: 返却されるエッジは（既定レーンへ実際にレーンが変わるため）並走フラグを解除する。
+ */
 export function removeLane(config: RouteConfig, laneId: string): RouteConfig {
   if (config.lanes.length === 0) return config;
   if (laneId === config.lanes[0]!.id) return config; // 既定レーンは削除不可
@@ -155,7 +172,8 @@ export function removeLane(config: RouteConfig, laneId: string): RouteConfig {
       if (lane.id !== config.lanes[0]!.id) return lane;
       return { ...lane, edgeIds: [...lane.edgeIds, ...removed.edgeIds] };
     });
-  return { ...config, lanes: nextLanes };
+  const parallelEdgeIds = clearParallelFlags(config.parallelEdgeIds, removed.edgeIds);
+  return { ...config, lanes: nextLanes, parallelEdgeIds };
 }
 
 /** レーン名を変更する。存在しないidはno-op */
@@ -175,6 +193,8 @@ export function setLaneCharacter(config: RouteConfig, laneId: string, characterI
  * 1. edgeIdを現在所属しているレーンから除去する
  * 2. targetLaneIdのedgeIdsのtargetIndex位置（[0,length]にクランプ）へ挿入する
  * targetLaneIdが存在しなければlanes[0]へフォールバックする。存在しないedgeIdはno-op。
+ * 並走フラグ（round）: レーンが変わる移動のみ並走フラグを解除する（同一レーン内の並べ替えは
+ * フラグを維持し、ドロップ先の直前エッジへ再結合する＝意図した仕様）。
  */
 export function moveEdge(
   config: RouteConfig,
@@ -182,8 +202,8 @@ export function moveEdge(
   targetLaneId: string,
   targetIndex: number,
 ): RouteConfig {
-  const belongsSomewhere = config.lanes.some((lane) => lane.edgeIds.includes(edgeId));
-  if (!belongsSomewhere) return config;
+  const sourceLane = config.lanes.find((lane) => lane.edgeIds.includes(edgeId));
+  if (!sourceLane) return config;
 
   const removed = config.lanes.map((lane) => ({
     ...lane,
@@ -201,7 +221,12 @@ export function moveEdge(
     return { ...lane, edgeIds: next };
   });
 
-  return { ...config, lanes };
+  const parallelEdgeIds =
+    sourceLane.id === resolvedTargetLaneId
+      ? config.parallelEdgeIds
+      : clearParallelFlags(config.parallelEdgeIds, [edgeId]);
+
+  return { ...config, lanes, parallelEdgeIds };
 }
 
 // --- round12: 範囲選択→複数エッジ一括レーン移動 -------------------------------
@@ -233,17 +258,20 @@ export function orderEdgeIdsByLanes(config: RouteConfig, edgeIds: readonly strin
  * round12で新設）。どのレーンにも属さない（=belongsSomewhereでない）idは無視し、有効なidが
  * 1本も無ければconfigをそのまま返す（同一参照。呼び出し側のno-op判定に使える）。
  * targetLaneIdが存在しなければmoveEdgeと同じくlanes[0]へフォールバックする。
+ * 並走フラグ（round）: moveEdgeと同じく、レーンが実際に変わるエッジのみ並走フラグを解除する。
  */
 export function moveEdgesToLane(config: RouteConfig, edgeIds: readonly string[], targetLaneId: string): RouteConfig {
-  const belongsSomewhere = new Set<string>();
+  const sourceLaneById = new Map<string, string>();
   for (const lane of config.lanes) {
-    for (const id of lane.edgeIds) belongsSomewhere.add(id);
+    for (const id of lane.edgeIds) {
+      if (!sourceLaneById.has(id)) sourceLaneById.set(id, lane.id);
+    }
   }
 
   const seen = new Set<string>();
   const validIds: string[] = [];
   for (const id of edgeIds) {
-    if (!belongsSomewhere.has(id)) continue; // 未所属id無視
+    if (!sourceLaneById.has(id)) continue; // 未所属id無視
     if (seen.has(id)) continue; // 重複除去
     seen.add(id);
     validIds.push(id);
@@ -264,7 +292,10 @@ export function moveEdgesToLane(config: RouteConfig, edgeIds: readonly string[],
     return { ...lane, edgeIds: [...lane.edgeIds, ...validIds] };
   });
 
-  return { ...config, lanes };
+  const laneChangedIds = validIds.filter((id) => sourceLaneById.get(id) !== resolvedTargetLaneId);
+  const parallelEdgeIds = clearParallelFlags(config.parallelEdgeIds, laneChangedIds);
+
+  return { ...config, lanes, parallelEdgeIds };
 }
 
 /**
@@ -295,6 +326,19 @@ export function setEdgeDisabled(config: RouteConfig, edgeId: string, disabled: b
   if (disabled) next.add(edgeId);
   else next.delete(edgeId);
   return { ...config, disabledEdgeIds: next };
+}
+
+/**
+ * エッジの並走フラグを設定する（round）。setEdgeDisabledと同型。
+ * フラグの意味は「レーン内で直前の走行対象エッジと同じ順番で並走する」（RouteConfig.parallelEdgeIds
+ * のJSDoc参照）。実際に並走が成立するか（先頭エッジでないか等）はbuildLaneRuntimes側の
+ * computeParallelGroupsが判定するため、ここでは単純にフラグ集合を更新するだけでよい。
+ */
+export function setEdgeParallel(config: RouteConfig, edgeId: string, enabled: boolean): RouteConfig {
+  const next = new Set(config.parallelEdgeIds);
+  if (enabled) next.add(edgeId);
+  else next.delete(edgeId);
+  return { ...config, parallelEdgeIds: next };
 }
 
 /**
@@ -471,6 +515,40 @@ export function computeSelectionEdgeIds(
 }
 
 /**
+ * 走行対象エッジ集合（selectionIds）から、さらにexcludedIds（並走グループの非選択メンバー等。
+ * disabledEdgeIds相当の直接指定）とその専属下流を除いた最終的な走行対象エッジidを返す（round）。
+ * computeSelectionEdgeIdsと同じ「reachable_all − reachable_excluded」の差分方式だが、
+ * branchChoices（nodeId→edgeId）ではなくdisabledEdgeIds直接指定で除外するための姉妹関数。
+ * buildLaneRuntimesのbuildVariantTimelineが、computeSelectionEdgeIdsの後段（2段目）として呼ぶ
+ * （1段のresolveRouteStateにまとめると分岐選択の「無効選択フォールバック」の判定基準
+ * ＝エントリノードの再計算が、並走除外適用後のグラフを基準にずれてしまうため、必ず別呼び出しに
+ * 分ける）。excludedIdsが空ならno-op（配列コピーのみ）。
+ */
+function excludeUnreachableAfter(
+  laneEdges: readonly EdgePath[],
+  selectionIds: readonly string[],
+  excludedIds: ReadonlySet<string>,
+): string[] {
+  if (excludedIds.size === 0) return [...selectionIds];
+
+  const selectionIdSet = new Set(selectionIds);
+  const selectionEdges = laneEdges.filter((e) => selectionIdSet.has(e.id));
+
+  const emptySet = new Set<string>();
+  const emptyMap = new Map<string, string>();
+  const reachableAll = resolveRouteState(selectionEdges, emptySet, emptyMap).activeEdges;
+  const reachableExcluded = resolveRouteState(selectionEdges, excludedIds, emptyMap).activeEdges;
+
+  const reachableExcludedIds = new Set(reachableExcluded.map((e) => e.id));
+  const excluded = new Set<string>();
+  for (const e of reachableAll) {
+    if (!reachableExcludedIds.has(e.id)) excluded.add(e.id);
+  }
+
+  return selectionEdges.filter((e) => !excluded.has(e.id)).map((e) => e.id);
+}
+
+/**
  * バリアントv（0..countVariants-1）で走行するエッジidの一覧をlaneEdges順で返す
  * （'alternate'モードのノードのみを対象に、各ノードでouts[v % k_i]を選ぶ）。
  */
@@ -580,8 +658,17 @@ export function enumerateTrackChoiceMaps(
   const clamped = deduped.slice(0, SIMULTANEOUS_TRACK_MAX);
 
   // 枝カバレッジ保証: クランプ後に一度も選ばれていない枝があれば、それを選ぶ最初のdedup済み
-  // トラックを追加する（この保証によりクランプ後のトラック数がSIMULTANEOUS_TRACK_MAXを
-  // わずかに超える場合がある。countVariantsの単一グループ最大出次数ガードと同じ設計判断）。
+  // トラックを追加する（countVariantsの単一グループ最大出次数ガードと同じ設計判断）。
+  // レビュー指摘: 「わずかに超える」という控えめな表現は実態を過小評価している。単一の
+  // 巨大グループ（例: 出次数9のsimultaneousノード1個）では、SIMULTANEOUS_TRACK_MAX本へ
+  // クランプした直後にカバレッジ保証が未カバー分を1本ずつ拾い直すため、最悪ケースでは
+  // トラック数がそのグループの出次数（＝メンバー数）近くまで戻る（8→9本など）。
+  // さらにbuildLaneRuntimesではこの結果が並走（enumerateParallelExclusions）・
+  // 交互バリアント（variantCount/ラウンドロビン）の各トラック数と掛け合わされるため、
+  // 最終的なトラック総数の積には数学的な上限が無い（各要素の定数クランプはあっても、
+  // 積そのものをクランプする仕組みは無い）。意図的にそう設計しており（安全上限を追加すると
+  // 「指定した枝は必ず最低1トラックで走る」というカバレッジ保証の哲学と衝突するため）、
+  // 実用上は手動配置できる分岐点・並走グループ数が現実的な範囲に収まることに委ねている。
   for (const [nodeId, outs] of entries) {
     for (const out of outs) {
       const covered = clamped.some((m) => m.get(nodeId) === out.id);
@@ -592,6 +679,113 @@ export function enumerateTrackChoiceMaps(
   }
 
   return clamped;
+}
+
+// --- round: 並走（parallelEdgeIds） ------------------------------------------------
+
+/**
+ * runnableEdges（レーン順・disabled/only除外後）を走査し、並走グループ（サイズ2以上の連続する
+ * フラグ塊）をedgeId配列の配列として返す（レーン内で完結。他レーンとは独立）。
+ * 走査規則: フラグ無しのエッジは常に新グループを開始する。フラグ付きのエッジは、直前に
+ * 開始済みのグループがあればそこへ参加し、無ければ（＝レーン内先頭で直前の走行対象エッジが
+ * 存在しない）新グループを単独開始する＝「先頭エッジのフラグは無視（スロットリーダー扱い）」。
+ * disabledなどでrunnableEdgesから除外されたリーダーは、この走査に一切現れないため、
+ * フォロワーは自然と「その時点で直前に残っている走行エッジ」に再結合する（決定的）。
+ * サイズ1（フラグが誰にも参照されなかった孤立グループ）は除外し、サイズ2以上のみ返す。
+ */
+export function computeParallelGroups(
+  runnableEdges: readonly EdgePath[],
+  parallelEdgeIds: ReadonlySet<string>,
+): string[][] {
+  const groups: string[][] = [];
+  let current: string[] = [];
+  for (const e of runnableEdges) {
+    if (parallelEdgeIds.has(e.id) && current.length > 0) {
+      current.push(e.id);
+    } else {
+      if (current.length > 0) groups.push(current);
+      current = [e.id];
+    }
+  }
+  if (current.length > 0) groups.push(current);
+  return groups.filter((g) => g.length >= 2);
+}
+
+/**
+ * 並走グループ群から、トラックごとの「非選択メンバー（除外対象）集合」を列挙する（round）。
+ * 各グループから1本を「そのトラックの代表（走行対象）」として選ぶ混合基数列挙をp=0..まで行い、
+ * enumerateTrackChoiceMapsと同じ規律（dedupe→SIMULTANEOUS_TRACK_MAXクランプ→メンバー
+ * カバレッジ保証）で確定する。並走グループは互いに独立（各グループはrunnableEdges上で
+ * disjointな連続区間）なので、dedupeのキーは選んだメンバー列そのもの（結果の走行エッジ集合を
+ * 再計算するenumerateTrackChoiceMapsのcomputeSelectionEdgeIdsベースdedupeは不要）。
+ * groupsが空なら[空集合]（トラック1本＝並走なしの従来構成）を返す。
+ */
+export function enumerateParallelExclusions(groups: readonly (readonly string[])[]): ReadonlySet<string>[] {
+  if (groups.length === 0) return [new Set<string>()];
+
+  let rawTotal = 1;
+  for (const g of groups) {
+    rawTotal *= g.length;
+    if (rawTotal > SIMULTANEOUS_RAW_ENUM_MAX) break; // それ以上の掛け算は無意味（下でクランプする）
+  }
+  rawTotal = Math.min(rawTotal, SIMULTANEOUS_RAW_ENUM_MAX);
+
+  const rawChoices: string[][] = [];
+  for (let p = 0; p < rawTotal; p++) {
+    let rem = p;
+    const chosen: string[] = [];
+    for (const g of groups) {
+      const k = g.length;
+      const idx = rem % k;
+      rem = Math.floor(rem / k);
+      chosen.push(g[idx]!);
+    }
+    rawChoices.push(chosen);
+  }
+
+  // dedupe: 選んだメンバー列そのものが同一なら同じトラックとみなす（グループ間は独立のため十分）
+  const seenKeys = new Set<string>();
+  const deduped: string[][] = [];
+  for (const chosen of rawChoices) {
+    const key = chosen.join('|');
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    deduped.push(chosen);
+  }
+
+  const clamped = deduped.slice(0, SIMULTANEOUS_TRACK_MAX);
+
+  // メンバーカバレッジ保証: クランプ後に一度も選ばれていないメンバーがあれば、それを選ぶ最初の
+  // dedup済みトラックを追加する（enumerateTrackChoiceMapsの枝カバレッジ保証と同じ設計判断・
+  // 同じ実態を持つ。詳細な数値例と限界の説明は同関数のコメント参照）。単一の巨大並走グループ
+  // （例: 9本連続フラグ）では、SIMULTANEOUS_TRACK_MAX本へクランプした直後にこの保証で
+  // 未カバー分を1本ずつ拾い直すため、最悪ケースではトラック数がそのグループのメンバー数
+  // 近くまで戻る（テスト『単一グループ9本は9通りのうちSIMULTANEOUS_TRACK_MAX(8)にクランプされ、
+  // カバレッジ保証で1本追加される』参照）。さらにbuildLaneRuntimesではこの結果が同時モード
+  // （enumerateTrackChoiceMaps）・交互バリアント（variantCount/ラウンドロビン）の各トラック数と
+  // 掛け合わされるため、最終的なトラック総数の積そのものには数学的な上限が無い。意図的にそう
+  // 設計しており（安全上限を追加すると「指定した並走メンバーは必ず最低1トラックで走る」という
+  // カバレッジ保証の哲学と衝突するため）、実用上は手動配置できる分岐点・並走グループ数が
+  // 現実的な範囲に収まることに委ねている。
+  for (const g of groups) {
+    for (const member of g) {
+      const covered = clamped.some((chosen) => chosen.includes(member));
+      if (covered) continue;
+      const candidate = deduped.find((chosen) => chosen.includes(member) && !clamped.includes(chosen));
+      if (candidate) clamped.push(candidate);
+    }
+  }
+
+  return clamped.map((chosen) => {
+    const chosenSet = new Set(chosen);
+    const excluded = new Set<string>();
+    for (const g of groups) {
+      for (const member of g) {
+        if (!chosenSet.has(member)) excluded.add(member);
+      }
+    }
+    return excluded;
+  });
 }
 
 /**
@@ -611,31 +805,48 @@ function computeTrackEdgeOrder(laneEdges: readonly EdgePath[], includeIds: reado
  * 'alternate'・'simultaneous'グループの枝エッジは、最初に登場した位置の番号を全員で共有する
  * （カウンタはグループで1回だけ進む。round5でsimultaneousも対象に拡張）。disabledエッジ
  * （laneEdgesに含まれない）はこのマップに現れない＝呼び出し側は「-」等で表示すればよい。
+ * parallelEdgeIds（省略可・round）: フラグ付きエッジは直前に採番したエッジの番号を共有し、
+ * カウンタを進めない（①①のような同一番号の並びになる）。分岐グループ番号との競合時は
+ * 並走フラグを優先する（並走フラグが立つのは常に「直前の走行対象エッジと同順で出したい」という
+ * 明示的な意図のため）。第3引数省略時（既存呼び出し）は従来と完全に同じ挙動になる。
  */
 export function computeLaneNumbering(
   laneEdges: readonly EdgePath[],
   branchModes: ReadonlyMap<string, BranchMode>,
+  parallelEdgeIds?: ReadonlySet<string>,
 ): Map<string, number> {
   const groups = groupModeOutEdges(laneEdges, branchModes, (m) => m === 'alternate' || m === 'simultaneous');
   const numbering = new Map<string, number>();
   const groupNumberBySource = new Map<string, number>();
   let counter = 0;
+  let lastNumber = 0;
 
   for (const e of laneEdges) {
+    // 並走フラグ優先: レーン先頭（直前の採番が無い）以外では、分岐グループの判定より先に
+    // 「直前エッジの番号を共有する」を確定させる（スロットリーダー扱いの先頭は素通りして
+    // 通常の採番ロジックへ落ちる）。
+    if (parallelEdgeIds?.has(e.id) && counter > 0) {
+      numbering.set(e.id, lastNumber);
+      continue;
+    }
+
     const isGroupMember = e.sourceId != null && groups.has(e.sourceId);
     if (isGroupMember) {
       const sourceId = e.sourceId!;
       const existing = groupNumberBySource.get(sourceId);
       if (existing != null) {
         numbering.set(e.id, existing);
+        lastNumber = existing;
         continue;
       }
       counter += 1;
       groupNumberBySource.set(sourceId, counter);
       numbering.set(e.id, counter);
+      lastNumber = counter;
     } else {
       counter += 1;
       numbering.set(e.id, counter);
+      lastNumber = counter;
     }
   }
   return numbering;
@@ -777,7 +988,7 @@ export function buildLaneRuntimes(edges: readonly EdgePath[], config: RouteConfi
         ? candidateEdges
         : resolveRouteState(candidateEdges, new Set<string>(), onlyChoices).activeEdges;
 
-    const numbering = computeLaneNumbering(runnableEdges, config.branchModes);
+    const numbering = computeLaneNumbering(runnableEdges, config.branchModes, config.parallelEdgeIds);
     const variantCount = countVariants(runnableEdges, config.branchModes);
     const trackChoiceMaps = enumerateTrackChoiceMaps(runnableEdges, config.branchModes);
     // 同時モード由来のトラック数（round5から不変の値）。edgeOrder導出規則の凍結判定にのみ使う
@@ -785,18 +996,37 @@ export function buildLaneRuntimes(edges: readonly EdgePath[], config: RouteConfi
     // ここではsimTrackCountという別名で従来の判定基準を保持する）。
     const simTrackCount = trackChoiceMaps.length;
 
+    // round: 並走グループとトラックごとの除外集合。groupsが空ならparallelExclusionsは[空集合]の
+    // 1要素のみ＝下のループはparallelExcluded方向に1回しか回らず、並走なしの従来構成と完全に
+    // 同じトラック数・同じ内容になる（回帰ゼロ）。
+    const parallelGroups = computeParallelGroups(runnableEdges, config.parallelEdgeIds);
+    const parallelExclusions = enumerateParallelExclusions(parallelGroups);
+    const parallelTrackCount = parallelExclusions.length;
+
     /**
-     * バリアントv本の単体Timeline（同時トラックsimChoices固定）を構築する（round5から不変のロジック。
-     * round7でラウンドロビン分割・従来の直列連結の両方から共有部品として呼べるよう関数化した）。
-     * edgeOrder規則: simTrackCount>1（同時モードが実在するレーン）のみcomputeTrackEdgeOrderで
-     * 部分集合へのcomputeTourPlan再実行を行う（設計判断②）。simTrackCount===1（従来の
-     * sequential/alternate/only構成）はレーン順フィルタのまま完全凍結し、回帰リスクをゼロにする。
+     * バリアントv本の単体Timeline（同時トラックsimChoices・並走トラックparallelExcluded固定）を
+     * 構築する（round5から不変のロジックにround: 並走の2段目フィルタを追加）。
+     * edgeOrder規則: simTrackCount>1（同時モードが実在するレーン）またはparallelTrackCount>1
+     * （並走が実在するレーン）のみcomputeTrackEdgeOrderで部分集合へのcomputeTourPlan再実行を
+     * 行う（設計判断②の拡張。並走も同時モードと同じ「分裂」構造のためホップアーティファクト対策が
+     * 必要）。両方とも1（従来のsequential/alternate/only構成）はレーン順フィルタのまま完全凍結し、
+     * 回帰リスクをゼロにする。
      */
-    const buildVariantTimeline = (simChoices: ReadonlyMap<string, string>, v: number): Timeline => {
+    const buildVariantTimeline = (
+      simChoices: ReadonlyMap<string, string>,
+      v: number,
+      parallelExcluded: ReadonlySet<string>,
+    ): Timeline => {
       const altChoices = altChoicesForVariant(runnableEdges, config.branchModes, v);
       const combinedChoices = new Map<string, string>([...onlyChoices, ...altChoices, ...simChoices]);
       const selectionIds = computeSelectionEdgeIds(runnableEdges, combinedChoices);
-      const edgeOrder = simTrackCount > 1 ? computeTrackEdgeOrder(runnableEdges, selectionIds) : selectionIds;
+      // round: 並走の非選択メンバー＋その専属下流をさらに落とす（computeSelectionEdgeIdsの後段。
+      // ⚠️1段のresolveRouteStateにまとめない。上記コメント参照）。
+      const finalSelectionIds = excludeUnreachableAfter(runnableEdges, selectionIds, parallelExcluded);
+      const edgeOrder =
+        simTrackCount > 1 || parallelTrackCount > 1
+          ? computeTrackEdgeOrder(runnableEdges, finalSelectionIds)
+          : finalSelectionIds;
       const tourPlan = { version: 2, edgeOrder };
       return buildTimeline(runnableEdges, tourPlan, { endActions: config.endActions });
     };
@@ -812,19 +1042,50 @@ export function buildLaneRuntimes(edges: readonly EdgePath[], config: RouteConfi
     // 同時フロー数なら同様）。
     const usedVariantCount = roundRobin ? Math.min(variantCount, effectiveActorCount) : variantCount;
 
-    const rawTracks: { timeline: Timeline; variantIndex: number | null }[] = [];
+    // round: 並走が実在するか（parallelExclusionsが[空集合]1要素のみなら非並走）。
+    // 交互バリアントの並走オフセット（下）と、出発位相の等間隔配置（さらに下）の両方で使う。
+    const isParallel = parallelExclusions.length > 1;
+
+    // 【バグ1修正: 交互分岐が並走キャラに効かない】
+    // 並走トラックはparallelExclusions配列上の列挙順（parallelIndex）だけ交互バリアントの
+    // 割当を回転させる。これをしないと、同一simChoices内の全並走トラックが「同じバリアント順」
+    // （concat経路なら先頭v=0、roundRobin経路ならactor i→枝(i mod V)の同一写像）を共有するため、
+    // 連続して出発する並走2キャラがそろって同じ枝（v=0側）へ流れてしまう（ユーザー報告の現象）。
+    // parallelIndexぶん回転させると、連続出発する並走トラックが1本ずつ別バリアント＝別の枝から
+    // 始まり、交互のラウンドロビン（actor i→枝 i mod V）・周回交互（concatの直列連結）の両モデルと
+    // 自然に整合する。非並走（parallelIndex常に0）では回転量0＝従来と完全一致（回帰ゼロ）。
+    const variantRotation = (v: number, parallelIndex: number): number =>
+      isParallel && variantCount > 0 ? (v + parallelIndex) % variantCount : v;
+
+    // round: トラック展開ループをsimChoices × parallelExcluded × (variants|concat)の3重に拡張。
+    // parallelExclusionsが[空集合]1要素のみ（並走なし）のときは従来と全く同じ1回ループになる。
+    // parallelIndexはparallelExclusions配列上の列挙順（＝そのトラックが並走グループの何番目の
+    // 「非選択メンバー組合せ」を代表するか）を記録し、下のstagger適用に使う。
+    const rawTracks: { timeline: Timeline; variantIndex: number | null; parallelIndex: number }[] = [];
     for (const simChoices of trackChoiceMaps) {
-      if (roundRobin) {
-        for (let v = 0; v < usedVariantCount; v++) {
-          rawTracks.push({ timeline: buildVariantTimeline(simChoices, v), variantIndex: v });
+      parallelExclusions.forEach((parallelExcluded, parallelIndex) => {
+        if (roundRobin) {
+          for (let v = 0; v < usedVariantCount; v++) {
+            // バグ1修正: 枝選択（buildVariantTimeline）は並走オフセット後のバリアントで行うが、
+            // actor割当基準（variantIndex）は素のvを保つ（actor i→トラック i mod usedVariantCount の
+            // 写像はround7のまま。回転させるのは「そのトラックがどの枝を走るか」だけ）。
+            rawTracks.push({
+              timeline: buildVariantTimeline(simChoices, variantRotation(v, parallelIndex), parallelExcluded),
+              variantIndex: v,
+              parallelIndex,
+            });
+          }
+        } else {
+          const variantTimelines: Timeline[] = [];
+          for (let v = 0; v < variantCount; v++) {
+            // バグ1修正: concat（N=1の周回交互）でも、連結する先頭バリアントをparallelIndexぶん
+            // ずらす。全バリアントを連結する点は不変なのでtotalDurationは並走トラック間で一致し、
+            // 等長化・同一周期は保たれる（順序が変わるだけ）。
+            variantTimelines.push(buildVariantTimeline(simChoices, variantRotation(v, parallelIndex), parallelExcluded));
+          }
+          rawTracks.push({ timeline: concatTimelines(variantTimelines), variantIndex: null, parallelIndex });
         }
-      } else {
-        const variantTimelines: Timeline[] = [];
-        for (let v = 0; v < variantCount; v++) {
-          variantTimelines.push(buildVariantTimeline(simChoices, v));
-        }
-        rawTracks.push({ timeline: concatTimelines(variantTimelines), variantIndex: null });
-      }
+      });
     }
 
     // round5: 最長トラックに合わせてidleパディングし、全トラックを等長化する
@@ -838,14 +1099,33 @@ export function buildLaneRuntimes(edges: readonly EdgePath[], config: RouteConfi
     // 計算する（sceneAt内でV/Nから導出せず、由来（交互かどうか）を知らないまま消費できるようにする
     // ための事前計算。設計判断）。トラックvariantIndex=vは actor i=v, v+usedVariantCount,
     // v+2*usedVariantCount, ... を担当し、位相は i*T/N（N=lane.actorCount）。
-    // variantIndex===null（従来の直列連結トラック）はnullを返し、sceneAt側の従来経路
-    // （actorCountからの等間隔計算）へフォールバックする。
+    //
+    // 【バグ2修正: 合流後にキャラが重なる】
+    // 並走フォロワーは`parallelIndex * PARALLEL_STAGGER_SECONDS`秒だけ位相をずらして走らせる。
+    // 旧値0.5はノード滞留時間（pause 0.3s ＋ transit 0.2s = 0.5s）と一致し、合流後の共有サフィックス
+    // 上でフォロワーがリーダーの純粋な時間シフトになるとき、リーダーがそのノードを発つ瞬間に
+    // フォロワーがちょうど同ノードへ到着して距離0で重なった（固定Δ方式は「Δ ≦ ノード滞留時間」で
+    // 必ず共鳴する）。PARALLEL_STAGGER_SECONDSを「1ノードの最大滞留（NODE_PAUSE + TRANSIT_MAX_DURATION）
+    // をEDGE_EASE_DURATION分上回る」値へ定義し直した（constants.ts参照）ことで、フォロワーは常に
+    // リーダーがノードを発って可視距離を進んだ後に到着し、合流後も分離が維持される。
+    // 周回長の等長化（全トラック同一周期）は維持。並走なし・「同時に流す」分岐・ラウンドロビン分割には
+    // 適用しない（isParallelでゲート。回帰ゼロ）。Timeline時間軸は1/speedスケール後なのでずらし幅も
+    // 同じく1/speedで焼き込む。
     const T = timelines[0]?.totalDuration ?? 0;
     const N = effectiveActorCount;
+    const staggerUnit = isParallel ? PARALLEL_STAGGER_SECONDS / lane.speed : 0;
     const trackActorOffsets: (readonly number[] | null)[] = rawTracks.map((tr) => {
-      if (tr.variantIndex == null) return null;
+      const staggerOffset = tr.parallelIndex * staggerUnit;
+      if (tr.variantIndex == null) {
+        // 非ラウンドロビン。並走スタッガーが無ければ従来どおりnull（回帰の砦）。
+        if (staggerOffset === 0) return null;
+        const offsets: number[] = [];
+        for (let i = 0; i < N; i++) offsets.push(staggerOffset + (i * T) / N);
+        return offsets;
+      }
+      // ラウンドロビン。担当actorの位相へ並走スタッガー分を一律加算する。
       const offsets: number[] = [];
-      for (let i = tr.variantIndex; i < N; i += usedVariantCount) offsets.push((i * T) / N);
+      for (let i = tr.variantIndex; i < N; i += usedVariantCount) offsets.push(staggerOffset + (i * T) / N);
       return offsets;
     });
 

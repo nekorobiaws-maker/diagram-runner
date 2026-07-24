@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { buildTimeline } from '../../src/core/buildTimeline.ts';
 import { buildLaneRuntimes, defaultRouteConfig, setBranchMode, setLaneActorCount } from '../../src/core/lanes.ts';
 import { sceneAt } from '../../src/core/scene.ts';
+import { TRAIL_LIFETIME } from '../../src/core/constants.ts';
 import type { EdgeEndAction, EdgePath } from '../../src/core/types.ts';
 
 const SEED = 999;
@@ -127,12 +128,13 @@ describe('sceneAt: actorOffsets引数（round7）', () => {
   });
 
   it('trail/dustが各actorの位相分だけ合成される（オフセット1体分=単体呼び出しの1体分と同数）', () => {
-    const t = simpleTimeline.totalDuration * 0.5;
-    const T = simpleTimeline.totalDuration;
-    // 各actorの位相(t-offsets[j])がいずれも0（区間開始・履歴ゼロの境界）を跨がないよう選ぶ
+    // 各actorの位相(t-offsets[j])がいずれもTRAIL_LIFETIME以上になるよう選ぶことで、
+    // 全員のtrail生成がspawnT<0でスキップされない（0を跨がない）ようにする
     // （tt=0はcomputeTrailの「同一周回内の履歴のみ」規則によりtrailが0粒になる意図的な仕様のため、
-    // このテストの主旨=「体数分だけ単純加算されること」の検証からは意図的に外す）。
-    const offsets = [0, T * 0.15, T * 0.35];
+    // このテストの主旨=「体数分だけ単純加算されること」の検証からは意図的に外す。round: FINALE_
+    // DURATION短縮でtotalDuration比率のoffsetだとTRAIL_LIFETIMEを割り込むため、絶対値で固定する）。
+    const t = TRAIL_LIFETIME + 0.5;
+    const offsets = [0, 0.1, 0.2];
     const single = sceneAt(t, simpleTimeline, SEED);
     const withOffsets = sceneAt(t, simpleTimeline, SEED, 1, offsets);
     expect(withOffsets.trail.length).toBe(single.trail.length * 3);
@@ -160,7 +162,11 @@ describe('sceneAt: actorOffsets引数（round7）', () => {
     const multi = sceneAt(t, timeline, SEED, N);
     for (let i = 1; i < N; i++) {
       const oldFormulaScene = sceneAt(t - (i * timeline.totalDuration) / N, timeline, SEED);
-      expect(multi.actors[i]).toEqual(oldFormulaScene.actor);
+      // 数学的には同一の位相でも、直接引数で渡す経路とtotalDuration計算を経由する経路とで
+      // IEEE754の演算順序差によりULP単位の誤差が生じ得るため、深い等価ではなく6桁丸めで比較する
+      // （ファイル冒頭のdeepRoundヘルパーのコメントと同じ理由。round: FINALE_DURATION短縮で
+      // totalDurationの値が変わり、この差が顕在化したため追随修正）。
+      expect(deepRound(multi.actors[i])).toEqual(deepRound(oldFormulaScene.actor));
     }
   });
 

@@ -48,6 +48,12 @@ export interface RoutePanelRow {
   excludedByNode: boolean;
   /** round5: 上流ノードの'{ only: edgeId }'選択で非選択枝・その専属下流になり走行対象外か */
   blockedByBranch: boolean;
+  /**
+   * round: 実効並走グループのメンバーか（真実源はmain.tsのcomputeParallelGroups結果であり、
+   * RouteConfig.parallelEdgeIdsの生フラグそのままではない。並べ替え等でスロットリーダー化した
+   * フラグ付きエッジはfalseになる）。numberがnullの行では意味を持たない（バッジ側で無視）。
+   */
+  parallel: boolean;
 }
 
 export interface RoutePanelLaneData {
@@ -172,7 +178,7 @@ export class RoutePanel {
     const resetBtn = el('button', {
       className: 'dr-pill',
       text: 'リセット',
-      attrs: { type: 'button', 'aria-label': '経路編集をすべてリセットする（1レーン・全通行可・終了アクションなしに戻す）' },
+      attrs: { type: 'button', 'aria-label': '経路編集をすべてリセットする（1レーン・全通行可・アクションなしに戻す）' },
     });
     resetBtn.addEventListener('click', () => this.opts.onReset());
 
@@ -229,6 +235,15 @@ export class RoutePanel {
 
   isOpen(): boolean {
     return !this.collapsed;
+  }
+
+  /**
+   * round18: チュートリアル（ui/tutorial.ts）が「＋ レーン追加」ボタンをスポットライトする際に
+   * 参照する公開メソッド。renderLanesSection()がupdate()毎にボタンを再生成するため、
+   * 都度DOM検索して最新の要素を返す（TutorialStep.targets()と同じ遅延評価の流儀）。
+   */
+  getAddLaneButton(): HTMLElement | null {
+    return this.lanesSection.querySelector<HTMLElement>('.dr-route-add-lane-btn');
   }
 
   update(data: RoutePanelData): void {
@@ -678,6 +693,16 @@ export class RoutePanel {
     badge.style.backgroundColor = color;
     badge.style.color = badgeTextColor(color);
 
+    // round: 並走フラグ付き（かつ番号ありの）行はバッジ横に「∥」マークを添える
+    const parallelMark =
+      row.parallel && row.number != null
+        ? el('span', {
+            className: 'dr-route-edge-row-parallel',
+            text: '∥',
+            attrs: { 'aria-hidden': 'true', title: '並走中' },
+          })
+        : null;
+
     const label = el('span', { className: 'dr-route-edge-row-label', text: labelText });
 
     // round10: 終了アクションselectは行から撤去（編集はEdgePopover専任）。設定時のみ略記チップを表示する
@@ -686,7 +711,7 @@ export class RoutePanel {
       ? el('span', {
           className: 'dr-route-edge-row-chip',
           text: endActionInfo.abbr,
-          attrs: { title: `終了アクション: ${endActionInfo.label}` },
+          attrs: { title: `アクション: ${endActionInfo.label}` },
         })
       : null;
 
@@ -724,7 +749,9 @@ export class RoutePanel {
     checkboxLabel.addEventListener('click', (e) => e.stopPropagation());
     checkboxLabel.append(checkbox);
 
-    rowEl.append(handle, badge, label);
+    rowEl.append(handle, badge);
+    if (parallelMark) rowEl.append(parallelMark);
+    rowEl.append(label);
     if (chip) rowEl.append(chip);
     rowEl.append(statusDot, checkboxLabel);
 

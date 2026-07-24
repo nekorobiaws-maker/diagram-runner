@@ -71,8 +71,12 @@ export type EdgeRouteStatus = 'active' | 'disabled';
  * round5補足: 'wait'（待機）を追加。既存4種はEND_ACTION_DURATION(1.0s)のまま、
  * waitのみWAIT_ACTION_DURATION(2.0s)で可変長になる（buildTimeline.tsのendActionDuration参照）。
  * round11補足: 'joy'（喜び）を追加。既存4種と同じくEND_ACTION_DURATION(1.0s)の固定長。
+ * round: 'exit'（終了）を追加。他の6種と異なり演出（ActionSegment）は一切生成しない特殊値
+ * （buildTimeline.tsが専用に扱う）。'exit'が設定されたエッジを走り終えたトラックは、その場で
+ * タイムラインが打ち切られ（それ以降のエッジは含まれない）、既存のFINALE_DURATION=0の
+ * 「残留なしで即座に次の周回へ」と同じ挙動でキャラが消える。
  */
-export type EdgeEndAction = 'write' | 'defeat' | 'search' | 'signal' | 'wait' | 'joy';
+export type EdgeEndAction = 'write' | 'defeat' | 'search' | 'signal' | 'wait' | 'joy' | 'exit';
 
 /** レーン定義（round3 機能5→round4でspeed/actorCountを追加） */
 export interface LaneDef {
@@ -125,6 +129,15 @@ export interface RouteConfig {
    * lane.actorCount===nullのレーンはこの値に追従する（buildLaneRuntimesが解決する）。
    */
   defaultActorCount: number;
+  /**
+   * 並走フラグ付きエッジid集合（round: 並走機能）。フラグの意味は「レーン内で直前の走行対象
+   * エッジと同じ順番で並走する」。レーン内の先頭エッジ（＝直前の走行対象エッジが存在しない）に
+   * 付いたフラグは無視される（スロットリーダー扱い。runnableEdges基準でlanes.tsの
+   * computeParallelGroupsが導出する）。並走グループ（サイズ2以上の連続フラグ塊）は
+   * disabledEdgeIds/excludedNodeIds/branchModesと同じくrunnableEdgesの走査結果から都度
+   * 導出するデータであり、LaneDef自体には手を入れない（disabledEdgeIdsと同じ流儀の独立集合）。
+   */
+  parallelEdgeIds: ReadonlySet<string>;
 }
 
 /**
@@ -249,6 +262,13 @@ export interface ActorState {
   /** ジャンプ離着陸の縦横比。1.0=通常 */
   squash: number;
   airborne: boolean;
+  /**
+   * 静止セグメント（pause/action/idle/finale）にいるか（round: ×N重なりバッジ用）。
+   * edge/transit/hopの走行中は常にfalse。近接クラスタリング（src/core/actorCluster.ts）は
+   * このフラグがtrueのactorのみを対象にすることで、「走行中の一瞬の交差ですれ違いに
+   * ×2が出てチラつく」誤爆を避ける。
+   */
+  stationary: boolean;
   /**
    * エッジ終了アクション演出中の状態（round3 機能7）。actionセグメント内のみ非null。
    * progressは0..1（区間内の経過割合）。render層（sprites.ts）がdefeat時の

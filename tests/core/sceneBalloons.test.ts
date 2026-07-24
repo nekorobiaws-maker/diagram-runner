@@ -39,7 +39,7 @@ function deepRound(value: unknown, decimals = 6): unknown {
   return value;
 }
 
-// ラベル付き単一エッジ（吹き出しが出る条件を満たす経路。300px/200(px/s)=1.5s走行→0.3s pause→1.8s finale）
+// ラベル付き単一エッジ（吹き出しが出る条件を満たす経路。300px/200(px/s)=1.5s走行→0.3s pause→finale(0s)）
 const labeledEdge = makeEdge('eLabeled', 'A', 'B', 'ラベル', [
   { x: 0, y: 0 },
   { x: 300, y: 0 },

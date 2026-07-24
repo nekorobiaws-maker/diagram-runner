@@ -6,7 +6,7 @@ import { buildTimeline } from '../../src/core/buildTimeline.ts';
 import { computeTourPlan } from '../../src/core/traversal.ts';
 import { sceneAt } from '../../src/core/scene.ts';
 import { TRAIL_COUNT, TRAIL_LIFETIME } from '../../src/core/constants.ts';
-import type { EdgePath } from '../../src/core/types.ts';
+import type { EdgePath, Timeline } from '../../src/core/types.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = JSON.parse(
@@ -172,8 +172,16 @@ describe('sceneAt: finale区間の位置解決（前工程レビュー指摘の�
     // pauseが挿入されないため edge -> finale の並びになっていること（不具合の前提条件）を確認
     expect(kinds).toEqual(['edge', 'finale']);
 
-    const finaleSeg = floatingTimeline.segments.find((s) => s.kind === 'finale')!;
-    const scene = sceneAt(finaleSeg.t0 + 0.05, floatingTimeline, SEED);
+    // round: FINALE_DURATION=0（到着後は即座に次の周回へ移る仕様）のため、buildTimeline経由の
+    // finaleセグメントは区間長ゼロで時間的に到達不能（wrapTimeで必ず次周回の先頭に丸められる）。
+    // resolveFinaleOriginの位置解決ロジック自体は健在なので、finale区間に幅を持たせた合成
+    // Timelineを直接組み立てて回帰防止する。
+    const floatingEdgeSeg = floatingTimeline.segments.find((s) => s.kind === 'edge')!;
+    const widenedTimeline: Timeline = {
+      segments: [floatingEdgeSeg, { kind: 'finale', t0: floatingEdgeSeg.t1, t1: floatingEdgeSeg.t1 + 1 }],
+      totalDuration: floatingEdgeSeg.t1 + 1,
+    };
+    const scene = sceneAt(floatingEdgeSeg.t1 + 0.05, widenedTimeline, SEED);
 
     expect(scene.actor.x).toBeCloseTo(110, 5);
     expect(scene.actor.y).toBeCloseTo(20, 5);

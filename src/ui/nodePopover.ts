@@ -282,12 +282,12 @@ export class NodePopover {
     this.trafficSection.replaceChildren();
     if (data.inbound.length > 0) {
       this.trafficSection.append(
-        this.renderTrafficGroup('インバウンド', '終了アクションはこのノードで再生されます', data.inbound, 'inbound'),
+        this.renderTrafficGroup('インバウンド', 'アクションはこのノードで再生されます', data.inbound, 'inbound'),
       );
     }
     if (data.outbound.length > 0) {
       this.trafficSection.append(
-        this.renderTrafficGroup('アウトバウンド', '終了アクションは接続先のノードで再生されます', data.outbound, 'outbound'),
+        this.renderTrafficGroup('アウトバウンド', 'アクションは接続先のノードで再生されます', data.outbound, 'outbound'),
       );
     }
   }
@@ -349,10 +349,10 @@ export class NodePopover {
     if (row.label) {
       subRow.append(el('span', { className: 'dr-popover-traffic-connection', text: row.connectionText }));
     }
-    const actionLabel = el('span', { className: 'dr-route-edge-actions-label', text: '終了アクション:' });
+    const actionLabel = el('span', { className: 'dr-route-edge-actions-label', text: 'アクション:' });
     const actionAriaSuffix = kind === 'inbound' ? 'このノードで再生' : `${row.peerName}側で再生`;
     const actionSelect = createEndActionSelect(
-      `${primaryLabel}の終了アクション（${actionAriaSuffix}）`,
+      `${primaryLabel}のアクション（${actionAriaSuffix}）`,
       row.endAction,
       (action) => {
         this.opts.onHoverEdge(null);

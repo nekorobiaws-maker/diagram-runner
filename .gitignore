@@ -29,3 +29,10 @@ dist/
 
 # タイポ名の重複ファイル（public/sample/に同一内容があるため非公開。ファイル自体は削除しない）
 /aws-waf-alb-ec2-rds.drawioaws-waf-alb-ec2-rds.drawio
+
+# E2E検証の使い捨て成果物（コード・テストから未参照のため非公開）
+/results.json
+/results_full.json
+
+# 開発時E2E検証専用のテスト素材（public/sample/ が正規サンプル。Pagesに公開しない）
+/public/test-drawio/

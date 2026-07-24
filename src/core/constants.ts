@@ -56,8 +56,16 @@ export const HOP_DUST_COUNT = 4;
 export const HOP_DUST_LIFETIME = 0.35;
 export const HOP_DUST_RADIUS = 9;
 
-/** 完走フィナーレ（終点で1.8s静止→ループ再開） */
-export const FINALE_DURATION = 1.8;
+/**
+ * 完走フィナーレの静止時間（round: ユーザーフィードバックにより「到着後の残留」を撤廃。
+ * 旧仕様は終点で1.8秒静止してからループしていたが、現在は0＝残留なしで即座に次の周回へ移る。
+ * finaleセグメント自体（kind:'finale'）は区間長ゼロの「通過点マーカー」として存置する
+ * （lanes.tsのpadTimeline/resolveFinaleOrigin等、finaleセグメントの存在を前提にした
+ * 既存ロジックを変えずに済ませるため。到達したエッジに明示的な終了アクションが設定されて
+ * いれば、そのaction区間はEND_ACTION_DURATION/WAIT_ACTION_DURATION分そのまま再生されてから
+ * 消える。「残留」はfinale固有のものだけを撤廃した）。
+ */
+export const FINALE_DURATION = 0;
 
 /** テーマ色未指定キャラ（手続き生成の暫定キャラ等）のトレイル既定色 */
 export const DEFAULT_TRAIL_COLOR = '#FF9900';
@@ -69,9 +77,14 @@ export const DEFAULT_SEED = 20260717;
 export const SPEED_OPTIONS = [0.5, 1, 2, 5, 10] as const;
 export type SpeedOption = (typeof SPEED_OPTIONS)[number];
 
-/** トラフィック（同時走行キャラ）数の選択範囲と既定値（M6拡張。DESIGN.md §13） */
+/**
+ * トラフィック（同時走行キャラ）数の選択範囲と既定値（M6拡張。DESIGN.md §13）。
+ * round19: ユーザーフィードバックによりヘッダ「全体のキャラ数」上限を10→50へ引き上げ。
+ * レーン別ステッパー（ui/routePanel.ts）もsetLaneActorCountで同じ定数を参照するため、
+ * ヘッダ・レーン別の両方に一貫して反映される。
+ */
 export const TRAFFIC_COUNT_MIN = 1;
-export const TRAFFIC_COUNT_MAX = 10;
+export const TRAFFIC_COUNT_MAX = 50;
 export const DEFAULT_TRAFFIC_COUNT = 1;
 
 /** ズーム操作（round2 機能D）の範囲・刻み。src/render/transform.tsのcomposeViewTransform/zoomAtPointが使う */
@@ -170,3 +183,44 @@ export const BRANCH_BADGE_MAX_WIDTH_PX = 72;
  * src/core/edgeHitTest.ts の hitTestEdge に渡す（hitTestNodeのモデル座標流儀と整合）。
  */
 export const EDGE_HIT_TOLERANCE_PX = 8;
+
+// --- 待機時の重なりクラスタリング（×Nバッジ） -----------------------------------
+/**
+ * 静止中(stationary)のactor同士を「同一地点にいる」とみなす近接半径(モデル座標px)。
+ * pause/action/idle/finaleの座標は同一ノードなら通常ぴったり一致するが、演出上の
+ * わずかな座標差（将来の拡張分の余裕）も吸収できるよう小さめの値を確保する。
+ * 走行中(edge/transit/hop)のactorはstationary=falseで最初からクラスタリング対象外のため、
+ * 「すれ違いの一瞬」がこの半径に入っても誤爆しない。
+ */
+export const ACTOR_CLUSTER_RADIUS_PX = 14;
+/** ×Nバッジの塗り色（BRANCH_BADGE_FILLと同一。ステージ背景は両テーマ共通で白固定のため、
+ * ダークモードでも同じ配色のまま読める） */
+export const ACTOR_CLUSTER_BADGE_FILL = 'rgba(17,17,17,0.85)';
+/** ×Nバッジの縁取り色（BRANCH_BADGE_STROKEと同一） */
+export const ACTOR_CLUSTER_BADGE_STROKE = '#ffffff';
+/** ×Nバッジの文字色 */
+export const ACTOR_CLUSTER_BADGE_TEXT = '#ffffff';
+
+// --- round: 並走（parallelEdgeIds） ---------------------------------------------
+/**
+ * 並走トラックの出発ずらし幅（秒。lanes.tsのbuildLaneRuntimesが位相オフセットとして使う）。
+ * 並走グループのトラックは全メンバーが完全同時刻で出発すると画面上で重なって1体に見えてしまうため、
+ * トラックk（並走の除外集合の列挙順=enumerateParallelExclusionsの結果インデックス）を
+ * `k * PARALLEL_STAGGER_SECONDS`秒だけ位相をずらして走らせる。
+ *
+ * 【バグ修正: 合流後にキャラが重なる／根本原因由来の値へ変更】
+ * 旧値0.5は「ノード滞留時間（pause=NODE_PAUSE 0.3s ＋ transit 最大TRANSIT_MAX_DURATION 0.5s）」と
+ * 一致し得る値で、合流後の共有サフィックス上でフォロワーがリーダーの純粋な時間シフトになるとき、
+ * 「Δ ≦ そのノードの滞留時間」だと必ずフォロワーがそのノードで静止中のリーダーへ追いつき、
+ * リーダーがノードを発つ瞬間に距離0で重なった（固定Δ方式の構造的欠陥。0.5→0.45等の場当たり調整では
+ * 別の滞留値で再発する）。
+ * 対策として、この値を「1ノードで起こり得る最大滞留時間（NODE_PAUSE + TRANSIT_MAX_DURATION）を
+ * 構造的に上回る」よう定義し直す。さらにEDGE_EASE_DURATION分の余裕を足すことで、リーダーが
+ * ノードを発ってからフォロワーが到着するまでに必ず可視的な距離が開く（＝滞留共鳴を原理的に排除）。
+ * 周回等分（T/並走数）ではなく小さめの固定ずらしにしているのは、(1)「ほぼ同時に走る並走」体感を
+ * 保つため、(2)交互分岐×並走（concatバリアント連結）でオフセットがバリアント1ブロック長に一致して
+ * 枝の振り分け（バグ1修正）を打ち消す共振を避けるため。
+ * 「同時に流す」(simultaneous)分岐モード・alternate×actorCount>1のラウンドロビン分割トラックには
+ * 適用しない（並走(parallelExclusions由来のトラック)専用）。
+ */
+export const PARALLEL_STAGGER_SECONDS = NODE_PAUSE + TRANSIT_MAX_DURATION + EDGE_EASE_DURATION;

@@ -26,3 +26,40 @@
 	• Twitter:	 twitter.com/KenneyNL
 	• BlueSky:	 kenney.bsky.social
 	• Instagram: instagram.com/kenney_nl
+
+
+			==============================
+
+
+	Pixel Platformer (1.2)
+
+	Created/distributed by Kenney (www.kenney.nl)
+	Creation date: 07-10-2023
+
+			------------------------------
+
+	License: (Creative Commons Zero, CC0)
+	http://creativecommons.org/publicdomain/zero/1.0/
+
+	You can use this content for personal, educational, and commercial purposes.
+
+	Support by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)
+
+			------------------------------
+
+	• Website : www.kenney.nl
+	• Donate  : www.kenney.nl/donate
+
+	• Patreon : patreon.com/kenney
+
+	Follow on social media for updates:
+
+	• Twitter:	twitter.com/KenneyNL
+	• Instagram: 	instagram.com/kenney_nl
+	• Mastodon:	mastodon.gamedev.place/@kenney
+
+	round17: 使用ファイルはTiles/Backgrounds/tile_0000,0004,0007,0020,0022.png（背景タイル5種。
+	public/characters/pixel-bg-{sky,sand,grass,dirt,forest}.pngへリネームしてコピー）と
+	Tiles/Characters/tile_0000,0002,0004,0006,0008.png（キャラタイル5種。
+	public/characters/pixel-char-{green,blue,pink,orange}-alien.png・pixel-char-spiky.pngへ
+	リネームしてコピー）の計10枚（いずれも24×24pxのピクセルアート、無加工）。

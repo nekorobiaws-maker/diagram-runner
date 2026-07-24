@@ -124,6 +124,7 @@ tests/
 
 ## ライセンス・クレジット
 
+- 本体コード: MIT License（[`LICENSE`](./LICENSE) ファイル参照）
 - drawio (diagrams.net) ビューア: Apache License 2.0（`public/vendor/LICENSE-drawio.txt`）
 - Kenney「Cube Pets」静止画キャラ: CC0（`public/characters/LICENSE-kenney.txt`）
 - 素材クレジット一覧: `public/credits.html`（ビルド後は `/credits.html` からアクセス可能）

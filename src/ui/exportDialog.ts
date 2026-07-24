@@ -1,5 +1,5 @@
 // GIF書き出しダイアログUI（DESIGN.md §5.1 / §14 M3）。
-// 幅(480/800/1280)・fps(5/10/20)を選び「書き出し」→ 30秒超過なら自動フィット提案 →
+// 幅(480/800/1280)・fps(33.3/5/10/20)を選び「書き出し」→ 30秒超過なら自動フィット提案 →
 // 承諾で書き出し実行 → 進捗2相表示・キャンセル → 完了でファイルサイズ表示。
 // ダイアログのボタンとwindow.__dr.exportGifは、main.tsが注入する同一のrunExport実装
 // （src/export/exportGif.tsのexportGif）を叩く（「UIと同じ実装を叩く」契約。DESIGN.md §14 M3）。
@@ -7,10 +7,12 @@
 import {
   DEFAULT_GIF_FPS,
   DEFAULT_GIF_WIDTH,
+  GIF_FPS_HIGH,
   GIF_FPS_OPTIONS,
   GIF_MAX_DURATION_SEC,
   GIF_WIDTH_OPTIONS,
   computeAutoFit,
+  formatGifFpsLabel,
   type GifFps,
   type GifWidth,
 } from '../export/gifPlan.ts';
@@ -49,6 +51,7 @@ export class ExportDialog {
   private readonly fpsButtons: HTMLButtonElement[] = [];
   private readonly autoFitMessage: HTMLParagraphElement;
   private readonly largeDiagramMessage: HTMLParagraphElement;
+  private readonly fpsHighNotice: HTMLParagraphElement;
   private readonly exportBtn: HTMLButtonElement;
   private readonly cancelConfigBtn: HTMLButtonElement;
   private readonly cancelProgressBtn: HTMLButtonElement;
@@ -118,12 +121,13 @@ export class ExportDialog {
       attrs: { role: 'group', 'aria-label': 'フレームレート' },
     });
     for (const f of GIF_FPS_OPTIONS) {
+      const label = formatGifFpsLabel(f);
       const btn = el('button', {
         className: 'dr-speed-btn',
-        text: `${f}fps`,
+        text: label,
         attrs: {
           type: 'button',
-          'aria-label': `フレームレートを${f}fpsにする`,
+          'aria-label': `フレームレートを${label}にする`,
           'aria-pressed': String(f === this.fps),
         },
       });
@@ -141,6 +145,12 @@ export class ExportDialog {
       className: 'dr-export-large-notice',
       attrs: { role: 'status' },
     });
+    // round: 33.3fps選択時、滑らかになる分ファイルサイズが増えることの軽い注記
+    // （largeDiagramMessageと同じ「常時続行できる警告トーン」の流儀に合わせる）
+    this.fpsHighNotice = el('p', {
+      className: 'dr-export-large-notice',
+      attrs: { role: 'status' },
+    });
 
     this.configSection = el('div', { className: 'dr-export-config' });
     this.configSection.append(
@@ -148,6 +158,7 @@ export class ExportDialog {
       widthGroup,
       fpsLabel,
       fpsGroup,
+      this.fpsHighNotice,
       this.largeDiagramMessage,
       this.autoFitMessage,
     );
@@ -274,6 +285,9 @@ export class ExportDialog {
     this.largeDiagramMessage.textContent = isLarge
       ? '図面が大きいため、書き出し解像度を下げる（幅480pxなど）ことをおすすめします。処理はこのまま続行できます。'
       : '';
+
+    this.fpsHighNotice.textContent =
+      this.fps === GIF_FPS_HIGH ? '滑らかになる分、ファイルサイズが大きくなります。' : '';
 
     const totalDurationSec = this.opts.getTotalDurationSec();
     const autoFit = computeAutoFit(totalDurationSec);

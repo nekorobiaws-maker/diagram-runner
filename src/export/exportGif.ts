@@ -61,6 +61,11 @@ export interface ExportGifCallOptions {
   signal?: AbortSignal;
   /** 既定true。falseなら自動ダウンロードを行わない（テスト用途） */
   triggerDownload?: boolean;
+  /**
+   * ラベル吹き出し（Scene.balloons）を書き出すか（round: ヘッダのチェックボックスと連動）。
+   * 省略時はtrue扱い（既定ON）。main.tsが常にプレビューと同じ値を注入する。
+   */
+  showBalloons?: boolean;
 }
 
 /**
@@ -215,6 +220,7 @@ export async function exportGif(opts: ExportGifOptions): Promise<Blob> {
     overlayRenderer.draw(items, exportTransform, {
       edgePaths: opts.edgePaths,
       time: tScene,
+      showBalloons: opts.showBalloons ?? true,
     });
     compositeCtx.clearRect(0, 0, width, height);
     compositeCtx.drawImage(backgroundCanvas, 0, 0);

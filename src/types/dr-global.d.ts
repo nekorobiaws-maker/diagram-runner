@@ -237,6 +237,16 @@ export interface DrDebugGlobal {
      */
     fit: () => void;
   };
+  /**
+   * round17: 初回チュートリアル（暗転オーバーレイ+3ステップ）用のE2Eフック。
+   * startは既読フラグ（localStorage 'dr-tutorial-seen'）を無視して強制的に開く
+   * （ヘッダの「?」ボタンと同じ経路）。resetSeenは既読フラグを消し、次回の図面ロード成功時に
+   * 再び自動表示されるようにする（実機で「localStorageクリア→リロード」を模したい場合の代替）。
+   */
+  tutorial?: {
+    start: () => void;
+    resetSeen: () => void;
+  };
   [key: string]: unknown;
 }
 

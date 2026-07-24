@@ -273,7 +273,7 @@ type TimelineSegment =
 | 項目 | 既定 | 選択肢 | 備考 |
 |---|---|---|---|
 | 幅 | 800px（高さはアスペクト比から偶数丸め。サンプルは約800×510） | 480 / 800 / 1280 | 上限1280px |
-| fps | 10 | 5 / 10 / 20 | GIFのdelayは10ms単位のため、10fps=delay100msちょうどでタイミング誤差ゼロ。プリセットは全て10ms単位に整合する値（200/100/50ms）のみとし、12fps（83.3ms→80ms丸めで約4%速くなる）は採用しない |
+| fps | 10 | 33.3 / 5 / 10 / 20 | GIFのdelayは10ms単位のため、10fps=delay100msちょうどでタイミング誤差ゼロ。プリセットは全て10ms単位に整合する値（30/200/100/50ms）のみとし、12fps（83.3ms→80ms丸めで約4%速くなる）は採用しない。33.3fps（=100/3。round: 滑らかさ重視の選択肢として最上位に追加）はdelay=30msちょうどで同様に誤差ゼロ。UIには「滑らかになる分、ファイルサイズが大きくなります」と軽い注記を表示する |
 | 尺 | 1周ぴったり（ループGIF、repeat=∞） | 上限30秒 | サンプルは1周約45秒のため上限を超える。「再生速度を1.5倍に上げて30秒に収めますか？」と自動フィットを提案する（既定サンプルでも発動する正常系として設計）。決定的計算のため速度倍率換算のタイムライン再サンプリングだけで完結し、画質・整合性に影響しない |
 | パレット | 128色・rgb444・ディザなし | 最大256色 | 背景1枚＋等間隔サンプル5フレームの合成ピクセルからquantizeを1回だけ実行し全フレーム共用（フラット図はこれで十分・高速） |
 
@@ -1408,3 +1408,196 @@ localStorage保存は全て`applyTheme('light' | 'dark')`関数に一元化し�
   theme.css非参照の完全独立スタイルのため対象外（ダークのアプリから遷移するとusageは
   ライトのまま表示されるが許容する）
 - `routePanel.ts`の`badgeTextColor`等、JS側の色ロジックは無変更
+
+## 28. round16: EdgePopoverの終了アクションをアイコン選択式に／図形バージョンのキャラ5体追加
+
+### 28.1 EdgePopover終了アクションのアイコン選択式UI
+
+`EdgePopover`（`ui/edgePopover.ts`）の終了アクションを`<select>`プルダウンから、アイコン+
+ラベルのタイルを3列グリッドで並べて1つ選ぶ形式へ変更した。真実源`END_ACTION_OPTIONS`
+（`ui/laneControls.ts`）にアイコン絵文字を合成した`END_ACTION_ICON_OPTIONS`を新設し、
+新関数`createEndActionPicker`がそれを描画する。アイコンは`render/effects.ts`の各演出の
+絵柄に対応させた（write=📝書類、defeat=💫周回する星、search=🔍虫眼鏡、signal=📶電波、
+wait=💬吹き出し、joy=✨きらめく星、なし=－）。選択中タイルは`aria-pressed`+強調枠
+（`--dr-link`の2px枠＋`--dr-selected-bg`）でハイライトする。CSSは新規`.dr-end-action-picker`/
+`.dr-end-action-tile`系（`theme.css`）で、既存の`.dr-icon-tile`系トークンと同じダークモード
+対応トークンのみを参照するため個別のダーク上書きは不要。ポップオーバー幅280pxのまま崩れない
+（3列×最大3行=7択が収まる設計）。
+
+`NodePopover`のトラフィック行の終了アクション（`<select>`のまま）は変更していない。行が
+最大インバウンド/アウトバウンド合わせて多数並ぶコンパクトな一覧のため、行ごとにアイコン
+グリッドを展開すると縦に長大化しすぎると判断し、ユーザー指示どおり「エッジ側が主目的、
+無理に広げなくてもよい」を採用した（`createEndActionSelect`は現状維持で温存）。
+
+### 28.2 図形バージョンのキャラ5体（procedural生成の小さな復活。round17で撤去済み）
+
+**round17追記: 本節で追加した図形キャラ5体・`render/proceduralCharacters.ts`一式は、
+ユーザー指示により round17（§29.5参照）で全廃した。** 以下は当時の実装記録として残す。
+
+キャラクターピッカーに「小さい丸／四角／棒人間／雷マーク／バイキンマーク」の5体を、既存の
+Cube Pets動物5体より前の並び順で追加した（`public/characters/manifest.json`が唯一の並び順の
+真実源であり、`CharPicker`・`CharTileList`（RoutePanelレーン設定行）はいずれも同じ配列を
+そのままタイル化するため、manifest側の並びを変えるだけで両方に反映される）。
+
+round14で全廃した手続き生成キャラのフレームワーク（`generateProceduralWalkSheet`等7関数＋
+`CharacterManifestEntry.procedural`フィールド）を復活させるのではなく、
+「`shapeId`→64x64 canvasへの決定的描画→`toDataURL('image/png')`」という最小構成だけを
+`render/proceduralCharacters.ts`に新設した。manifest.json側は`sheet: "procedural:<shapeId>"`
+という特殊値を書くだけで、`characterManifest.ts`の`loadCharacterManifest`がロード時にこれを
+検出し、`generateProceduralCharacterDataUrl`が返すdata URLへ差し替える（純粋関数
+`parseProceduralSheet`でプレフィックス判定を分離し、Vitestで直接テストできるようにした）。
+以降（`sprites.ts`の`loadCharacterImage`/`drawActor`、GIF書き出し）は通常のsheet指定PNG
+キャラと完全に同じ経路（`new Image(); img.src = <文字列>`）に乗るため無改修で動く
+（`loadCharacterImage`がfetchでなくImage要素でロードする実装だったことがdata URL対応を
+無償で成立させた）。
+
+5体とも`type:"static"`・`frameW/frameH:64`・`anchor:{x:32,y:54}`統一（round14のCube Pets
+anchor統一方針を踏襲）。`baseFacing`は指定しない（省略時=1のまま）。全形状は元々「素の姿が
+右向き基準」として描いているため、円・四角のような対称図形はもちろん、棒人間・雷・
+バイキンのような非対称図形も既存の`flip = facing * (baseFacing ?? 1)`機構だけで正しく反転する
+（新規の向き制御コードは不要）。白背景ステージでの視認性確保のため、全形状に共通の
+ダーク輪郭線（`#232F3E`、他コンポーネントと同じインク色）を必ず付けた。
+
+バイキンマーク（`shape-germ`）は、round9で作られ後にround14で撤去されていた「かわいい系
+ウイルスデザイン」（パステル紫ピンク＋こんぺいとう突起＋つぶらな目＋ω口＋頬赤み）の記述を
+踏襲して新規に描き起こした（旧実装のコード自体はgit履歴の圧縮により参照できなかったため、
+記録されていた特徴語から再構成した）。
+
+`generateProceduralCharacterDataUrl`は`${shapeId}:${size}`でキャッシュし、`size!==64`のときは
+`ctx.scale(size/64, size/64)`で描画全体を拡大縮小する（実装中の自己レビューで、キャッシュキーを
+shapeIdのみにしていたため異なるsizeを指定しても最初に生成したサイズのdata URLが返ってしまう
+不具合と、size未対応で描画座標が64px固定のままだった不具合の2点を発見し修正した。現状の
+呼び出し元は常に既定size=64のみを使うため実害はなかったが、関数として不正確だったため
+修正した）。
+
+動作確認はブラウザ（Playwright, `npm run dev`/`preview`）で①ヘッダドロップダウンに図形5体
+→Cube Pets5体の順で10タイル表示、②各キャラへの切替が例外なく完了、③サンプル図面上で
+選択キャラが走行、④EdgePopoverのアイコングリッドがライト/ダーク両テーマで崩れずハイライト
+表示、の4点を目視確認済み（コンソール/ページエラー0件）。E2E（`scripts/verify-round14.mjs`）は
+round14当時のmanifest件数=5固定チェックが本ラウンドの変更と矛盾するため、cubepet-*5体＋
+図形5体の計10件・図形エントリは`procedural:*`sheetでPNGを持たない、という新しい期待値に
+更新した。
+
+## 29. round17: UX改善3件／devサーバーのvendorロード二重base pathバグ修正／キャラ差し替え（図形5体→Kenney Pixel Platformer 10体）
+
+### 29.1 devサーバーで図が描画できない不具合の調査・修正（発端: shionの実機確認報告）
+
+**症状**: `npm run dev`でのみ（`npm run preview`のビルド成果物では非再現）、
+`waitForVendorReady`が8秒でタイムアウトし「drawio vendorスクリプトのロードがタイムアウトしました」
+となって図が一切描画できない。
+
+**原因**: `index.html`の`<script src="%BASE_URL%vendor/viewer.min.js">`のような、
+**HTML属性内で`%BASE_URL%`プレースホルダーを使ったscript src**が、devサーバー限定で
+base pathが二重に付与されていた（実測: `http://localhost:PORT/moveing_drawio/moveing_drawio/vendor/viewer.min.js`
+への404）。Viteのdevサーバーは、HTML内の`src`/`href`属性が`/`始まりのとき自動でbaseを
+前置する機能を持つ（module script `src="/src/main.ts"`が`%BASE_URL%`無しで動いている理由）。
+`%BASE_URL%`置換（index.html内テキストのプレースホルダー展開）を経て既に
+`/moveing_drawio/vendor/...`（`/`始まり）になった文字列に対し、この自動前置がもう一度
+働いてしまい二重化する。`vite build`の成果物（`dist/index.html`）ではこの自動前置パスが
+通らず`%BASE_URL%`置換のみが効くため単一base付与のままで、previewでは再現しなかった
+（devサーバーとbuildでHTML変換パイプラインの一部が異なることに起因する差分）。
+`window.SHAPES_PATH`等、`<script>`の**テキスト内容**として書かれた`%BASE_URL%`は
+HTML属性のsrc/href自動前置の対象外のため二重化しない（実際に二重化していたのは
+`<script src=...>`2箇所のみだった）。
+
+**修正**: 該当2箇所を`%BASE_URL%`を使わずルート絶対パス直書き（`/vendor/viewer.min.js`等）に
+変更した。module entry scriptと同じ「ルート絶対パスを直書きし、base付与はVite/devサーバーの
+自動前置1回だけに任せる」方式に統一したことで、dev/build両方で正しく単一baseが付与される。
+`vite build`後の`dist/index.html`で二重化していないこと・`npm run dev`でサンプル図面が
+実際に描画されることの両方を確認済み。
+
+### 29.2 usage.htmlの常時「アプリに戻る」導線＋ダークモード追従
+
+`.usage-nav`（トップの紺ナビ帯）に`position: sticky; top: 0`を付与し、右端に
+`← アプリに戻る`リンク（`href="./"`、既存の最下部`.back`リンクと同じ相対パス。最下部の
+リンクも温存）を追加した。スクロール位置に関わらず常時アプリへ戻れる。
+
+usage.htmlはDESIGN.md §27.5で「theme.css非参照の独立ライトテーマ、ダークモード対象外」と
+意図的にスコープ外にしていたが、今回「ダークモードのスタイルも既存の仕組みに合わせる」
+指示を受け、メインアプリと**同じlocalStorageキー`'dr-theme'`を読むだけの最小限の追従**を
+追加した（index.htmlと同じFOUC対策インラインスクリプトをhead先頭に設置し、
+`:root[data-theme='dark']`ブロックでtheme.cssのダーク値と同じ色をトークン上書きする）。
+usage.html自体にトグルボタンは置かない（メインアプリ側の選択に追従するのみ。「合わせる」の
+最も単純な解釈）。
+
+### 29.3 初期画面ドロップUIの再設計
+
+`.dr-dropzone`（画面いっぱいの受付領域、dragover時ハイライトは維持）の中に、新設した
+`.dr-dropzone-card`（点線枠・上向き矢印アイコン(SVG, currentColor)・タイトル・補足文の
+明確な視覚ターゲット）を1つ中央配置した。カード自体を`<label>`にして`fileInput`を内包し、
+カード内どこをクリックしてもファイル選択ダイアログが開く（`ui/charPicker.ts`の
+アップロードタイルと同じ`<label>`+`prepend(fileInput)`パターンをカード全体へ拡張）。
+dragover中は外側全体の色づけに加え、カード自体もアクセント色の太枠＋わずかな拡大
+（`transform: scale(1.02)`）で二重に強調する。「サンプルを試す」ボタンはカードの下に
+「または」区切りを挟んで引き続き目立つ位置（`.dr-btn-primary`）に配置した。
+
+SVG組み立てのため、`el()`（`document.createElement`のみ対応）とは別に
+`svgEl()`（`document.createElementNS`）を`ui/dom.ts`へ新設した（innerHTML禁止方針を
+SVGにも適用するため）。
+
+既存のE2Eセレクタ（`.dr-dropzone input[type="file"]`・`.dr-status`）は構造変更後も
+そのまま存在するため無改修で動く。
+
+### 29.4 初回チュートリアル（暗転オーバーレイ＋3ステップ）
+
+新規`ui/tutorial.ts`の`Tutorial`クラス。構成図を初めて開いたとき（`handleFile`成功時、
+二重`requestAnimationFrame`でレイアウト確定を待ってから）、`localStorage['dr-tutorial-seen']`
+が未設定の場合のみ自動表示する。
+
+**ステップ構成（3ステップ）**:
+
+1. 「① 再生してキャラを走らせる」— `playPauseBtn`＋`speedGroup`をスポットライト
+2. 「② 経路を編集する」— `stage`（キャンバス全体）をスポットライト
+3. 「③ キャラを選んでGIFに保存」— `charPicker.root`＋`exportBtn`をスポットライト（2対象）
+
+各ステップは「スキップ」「次へ」ボタン（最終ステップのみ「はじめる」）。Escでも終了できる。
+いずれの終了経路（スキップ／最終ステップ完了／Esc相当）も`localStorage`へ既読フラグを書く。
+
+**スポットライトの実装方式**: 対象要素の`getBoundingClientRect()`を基に、
+`box-shadow: 0 0 0 9999px rgba(10,14,20,0.65)`トリック（intro.js/driver.js等で広く使われる
+手法）で「穴あき暗転」を描く純粋な装飾`<div>`（`position:fixed`、対象と同じ矩形＋8pxパディング）
+を1対象につき1枚生成する。実際のDOM要素のz-index/positionには一切触れないため、
+GIF書き出し（別canvas）・既存verifyスクリプト・popover等の重なり順に副作用ゼロ。
+対象が0件（またはサイズ0＝非表示中）の場合は`.dr-tutorial-fallback-dim`（単純な全画面暗転）
+にフォールバックする。カードの配置は`core/popoverPlacement.ts`の`placePopover()`を
+viewport全体を「stage」に見立てて再利用し、実装を増やさなかった。
+
+**再表示導線（任意ボーナス要件）**: トップナビに「?」ボタン（`.dr-tutorial-help-btn`）を
+新設し、既読フラグを無視して`tutorial.start()`を呼ぶ。`window.__dr.tutorial`に
+`start`/`resetSeen`のE2Eフックも追加した（`resetSeen`は既読フラグのみ削除し、次回の
+図面ロード成功時に自動表示を再現できるようにする代替手段）。
+
+z-indexは既存の階層（popover20・selectionbar30・exportダイアログ100・toast200）を踏まえ、
+exportダイアログより上・toastより下の`150`を採用した。
+
+### 29.5 キャラクター差し替え: 図形5体（round16）を撤去し、Kenney「Pixel Platformer」10体を追加
+
+ユーザー方針変更により、round16で追加した手続き生成の図形キャラ5体と、それを支える
+`render/proceduralCharacters.ts`（shapeId→canvas描画→data URL化）一式・
+`characterManifest.ts`の`parseProceduralSheet`等の対応コード・関連テストを全て削除した
+（§28.2に撤去済みの記録を残す）。
+
+代わりにKenney「Pixel Platformer」から、背景タイル5種（そら/すな/くさ/つち/もり。
+24×24pxの無地単色タイル）とキャラクタータイル5種（みどり/あおい/ピンク/オレンジの
+エイリアン風＋とげとげキャラ。同じく24×24px）の計10体を、`cubepet-*`5体より前
+（背景5→キャラ5→Cube Pets 5の順、計15体）に追加した。詳細な採番・実測値は
+`public/characters/README_assets.md`「round17」節を参照。
+
+**ぼやけ対策**: 24px素材を`scale:3`（72px相当。Cube Petsの64pxに近い見た目サイズ）で
+拡大描画するとブラウザ既定のバイリニア補間でにじむため、`CharacterManifestEntry`に
+`pixelArt?: boolean`を新設した。描画箇所は`sprites.ts`の`drawActor`と`ui/charTile.ts`の
+`renderCharThumbnail`の2箇所のみ（GIF書き出しは`drawActor`を内包する`OverlayRenderer`を
+そのまま再利用するため自動的に対応する）で、`pixelArt:true`のときだけ描画直前に
+`ctx.imageSmoothingEnabled = false`を設定する（`ctx.save()`/`restore()`の対象に
+`imageSmoothingEnabled`も含まれるため、他キャラの描画には一切影響しない）。
+
+**anchor/baseFacing**: キャラタイル5種はPillowでアルファ境界を実測すると共通で
+`x:2-21, y:1-23`だったため`anchor:{x:12,y:23}`（フレーム中央下端）に統一。背景タイルは
+「足元」概念が無い単色塗りのため`anchor:{x:12,y:12}`（フレーム中央）とした。キャラタイル
+5種は目視確認の結果いずれもヘルメット越しの正面顔で左右対称のデザインだったため、
+`baseFacing:1`（中立）を明示的に設定した（反転しても見た目は変わらないが、値を省略せず
+明記することで「向きを画像を見て判断した」という意図をmanifest上に残した）。
+
+**E2E**: `scripts/verify-round14.mjs`のmanifest静的検査を、cubepet-*5体（`baseFacing:-1`
+固定）＋新規10体の計15エントリという新しい期待値に更新した（PNGファイル存在チェックは
+cubepet-*.pngのみを対象にしていたため無改修のまま通る）。

@@ -18,7 +18,7 @@
 
 import { el } from './dom.ts';
 import type { EdgeEndAction } from '../core/types.ts';
-import { createEndActionSelect } from './laneControls.ts';
+import { createEndActionPicker } from './laneControls.ts';
 import { placePopover, type ScreenRect } from '../core/popoverPlacement.ts';
 
 export type { ScreenRect };
@@ -59,6 +59,14 @@ export interface EdgePopoverData {
   /** レーン内の位置（0始まりindex、total本中）。表示はindex+1/total */
   positionInLane: { index: number; total: number };
   disabled: boolean;
+  /**
+   * 並走設定（round）。partnerLabelは実行時に実際に並走する相手（runnableEdges基準で直前に
+   * 走行対象となるエッジ）の表示名。直前に走行対象エッジが無い場合（レーン内の実質的な先頭、
+   * または直前がdisabled/only等で走行対象から外れている場合を含む）はnullになる。
+   * partnerLabel===nullのときはUI側でチェックボックスをdisabled表示にする
+   * （positionInLane.index===0＝レーン内の見た目上の先頭とは必ずしも一致しない点に注意）。
+   */
+  parallel: { enabled: boolean; partnerLabel: string | null };
   /** ノード除外（excludedNodeIds）由来の実効通行禁止か。trueの間はトグルを無効化する */
   excludedByNode: boolean;
   /** excludedByNode時の対象ノードid（「ノードを開く」ボタンがselectNode()を呼ぶために使う） */
@@ -83,6 +91,8 @@ export interface EdgePopoverOptions {
   onAddLaneWithEdge(edgeId: string): void;
   /** 順序ステッパー。direction=-1(◀)/+1(▶) */
   onReorder(edgeId: string, direction: -1 | 1): void;
+  /** 並走トグル（round）。レーン先頭エッジ（partnerLabel===null）ではUI側で呼ばれない */
+  onSetParallel(edgeId: string, enabled: boolean): void;
   /** 「この枝だけ流す」トグル。enable=trueで{only:edgeId}、falseで'sequential'へ */
   onSetBranchOnly(sourceNodeId: string, edgeId: string, enable: boolean): void;
   /** 「ノードを開く」「分岐元ノードを開く」共通。selectNodeへ委譲する */
@@ -317,17 +327,63 @@ export class EdgePopover {
     stepper.append(stepLabel, prevBtn, valueEl, nextBtn);
     section.append(stepper);
 
+    section.append(this.renderParallelToggle(data));
+
     return section;
+  }
+
+  /**
+   * 並走トグル（round）。直前に走行対象エッジが存在しない（partnerLabel===null。レーン内の
+   * 見た目上の先頭とは限らず、直前がdisabled/only等で走行対象から外れている場合も含む）ときは
+   * チェックボックスをdisabledにしてヒントを添える。
+   */
+  private renderParallelToggle(data: EdgePopoverData): HTMLElement {
+    const wrapper = el('div', { className: 'dr-edge-popover-parallel' });
+    const disabledByPosition = data.parallel.partnerLabel == null;
+    const partnerLabel = data.parallel.partnerLabel;
+
+    const label = el('label', { className: 'dr-edge-popover-toggle-row' });
+    const checkbox = el('input', {
+      attrs: {
+        type: 'checkbox',
+        'aria-label': disabledByPosition
+          ? '直前に並走できるエッジがないため設定できません'
+          : `〈${partnerLabel}〉と並走させる（少し遅れて一緒に出発する）`,
+      },
+    });
+    checkbox.checked = data.parallel.enabled;
+    checkbox.disabled = disabledByPosition;
+    checkbox.addEventListener('change', () => {
+      this.opts.onSetParallel(data.edgeId, checkbox.checked);
+    });
+    const labelText = disabledByPosition
+      ? '並走させる（少し遅れて一緒に出発）'
+      : `〈${partnerLabel}〉と並走させる（少し遅れて一緒に出発）`;
+    label.append(checkbox, document.createTextNode(` ${labelText}`));
+    wrapper.append(label);
+
+    if (disabledByPosition) {
+      wrapper.append(
+        el('p', {
+          className: 'dr-edge-popover-hint',
+          text: '直前に並走できるエッジがないため設定できません（並走は直前の走行対象エッジと少し遅れて一緒に出発する機能です）。',
+        }),
+      );
+    }
+
+    return wrapper;
   }
 
   private renderEndActionSection(data: EdgePopoverData): HTMLElement {
     const section = el('div', { className: 'dr-edge-popover-section' });
-    section.append(el('h3', { className: 'dr-edge-popover-section-heading', text: '終了アクション' }));
+    section.append(el('h3', { className: 'dr-edge-popover-section-heading', text: 'アクション' }));
     const primaryLabel = data.label || data.connectionText;
-    const select = createEndActionSelect(`${primaryLabel}の終了アクション`, data.endAction, (action) => {
+    // round16: `<select>`からアイコン選択式（createEndActionPicker）へ変更。
+    // 選択中のタイルはaria-pressed=trueかつ強調枠でハイライトされる。
+    const picker = createEndActionPicker(`${primaryLabel}のアクション`, data.endAction, (action) => {
       this.opts.onSetEndAction(data.edgeId, action);
     });
-    section.append(select);
+    section.append(picker);
     return section;
   }
 

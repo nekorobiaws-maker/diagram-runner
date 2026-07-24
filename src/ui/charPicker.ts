@@ -28,6 +28,13 @@ export interface CharPickerOptions {
   onSelect: (entry: CharacterManifestEntry) => void;
   /** アップロードが成功しentryが新規追加された時に呼ばれる（呼び出し側でcharacters[]へ追記する） */
   onUpload: (entry: CharacterManifestEntry) => void;
+  /**
+   * round: アップロードキャラの左右反転トグルが押され、entry.baseFacingが更新された直後に
+   * 呼ばれる（entry自体はCharPicker内部でmutateされ、呼び出し側の配列(window.__dr.characters等)
+   * とは同一参照を共有しているため、呼び出し側はこのentryが現在の描画に使われていれば
+   * 再描画をトリガーするだけでよい）。
+   */
+  onToggleFlip: (entry: CharacterManifestEntry) => void;
 }
 
 const THUMB_SIZE = 40;
@@ -36,6 +43,11 @@ const SUMMARY_THUMB_SIZE = 28;
 
 export class CharPicker {
   readonly root: HTMLDivElement;
+  /**
+   * round18: 「＋」画像アップロードタイル自体への公開参照（チュートリアルのステップ4が
+   * スポットライト対象として直接参照する。DOM構造・aria-labelは既存のまま変更しない）。
+   */
+  readonly uploadTileEl: HTMLLabelElement;
 
   private readonly triggerBtn: HTMLButtonElement;
   private readonly summaryThumbEl: HTMLSpanElement;
@@ -126,6 +138,7 @@ export class CharPicker {
       attrs: { 'aria-label': '画像をアップロードしてキャラクターに追加する', tabindex: '0' },
     });
     uploadLabel.prepend(uploadInput);
+    this.uploadTileEl = uploadLabel;
     uploadInput.addEventListener('change', () => {
       const file = uploadInput.files?.[0];
       uploadInput.value = '';
@@ -171,7 +184,16 @@ export class CharPicker {
       this.triggerBtn.focus();
     });
     this.buttons.set(entry.id, btn);
-    this.listEl.append(btn);
+
+    // round: アップロードキャラのみタイルを反転トグルボタンとまとめてwrapで囲む
+    // （プリセットキャラは対象外＝素材そのまま表示・見た目変更なし）。
+    if (entry.isUploaded) {
+      const wrap = el('div', { className: 'dr-icon-tile-wrap' });
+      wrap.append(btn, this.buildFlipButton(entry));
+      this.listEl.append(wrap);
+    } else {
+      this.listEl.append(btn);
+    }
 
     void loadCharThumbnailImage(entry)
       .then((image) => {
@@ -184,6 +206,33 @@ export class CharPicker {
       .catch((err: unknown) => {
         console.error('[Diagram Runner] failed to load character thumbnail', entry.id, err);
       });
+  }
+
+  /**
+   * round: アップロードキャラ専用の左右反転トグルボタン（タイル右下に小さく重ねる意匠。
+   * theme.css .dr-icon-tile-flip-btn参照）。entry.baseFacingを直接mutateする
+   * （characterCache/window.__dr.charactersとentryが同一参照のため、呼び出し側が
+   * onToggleFlip経由で再描画をトリガーするだけで即座に反映される）。
+   */
+  private buildFlipButton(entry: CharacterManifestEntry): HTMLButtonElement {
+    const isFlipped = (): boolean => entry.baseFacing === 1; // 既定(-1=素材どおり左向き)から反転中か
+    const flipBtn = el('button', {
+      className: 'dr-icon-tile-flip-btn',
+      text: '⇄',
+      attrs: {
+        type: 'button',
+        title: '向きを反転する',
+        'aria-label': `${entry.name}を左右反転する`,
+        'aria-pressed': String(isFlipped()),
+      },
+    });
+    flipBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      entry.baseFacing = isFlipped() ? -1 : 1;
+      flipBtn.setAttribute('aria-pressed', String(isFlipped()));
+      this.opts.onToggleFlip(entry);
+    });
+    return flipBtn;
   }
 
   /**
@@ -218,6 +267,20 @@ export class CharPicker {
     // 非同期ロード完了時点でさらに別キャラへ切り替わっていたら、古い結果を反映しない
     if (entry.id !== this.activeId) return;
     this.summaryThumbEl.replaceChildren(renderCharThumbnail(image, entry, SUMMARY_THUMB_SIZE));
+  }
+
+  /**
+   * round18: チュートリアル（ui/tutorial.ts）が「＋」アップロードタイルをスポットライトする際、
+   * ステップ表示直前にパネルを開くために使う公開メソッド（TutorialStep.onEnterから呼ばれる）。
+   * 内部実装はsetExpanded()に委譲するだけで、開閉ロジック自体はround13から変更しない。
+   */
+  openPanel(): void {
+    this.setExpanded(true);
+  }
+
+  /** round18: 上記チュートリアルのステップを離れる際にパネルを閉じるための公開メソッド（対）。 */
+  closePanel(): void {
+    this.setExpanded(false);
   }
 
   /**
