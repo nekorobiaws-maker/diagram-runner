@@ -2,6 +2,10 @@
 
 draw.io (diagrams.net) の構成図ファイル（`.drawio`）を読み込むと、図中の矢印（エッジ＝トラフィック経路）の上をキャラクターが乗って移動するアニメーションを付加するWebアプリです。ブラウザ上での再生に加え、GIFアニメーションとして書き出せます。
 
+[![Diagram Runnerの画面。AWS構成図の矢印に沿ってキャラクターが走っている](docs/screenshot.png)](https://nekorobiaws-maker.github.io/diagram-runner/)
+
+デモ（ブラウザでそのまま試せます）: https://nekorobiaws-maker.github.io/diagram-runner/
+
 完全クライアントサイドの静的Webアプリとして実装されており、サーバー処理は一切ありません。読み込んだ `.drawio` ファイルやアップロードしたキャラクター画像がサーバーに送信されることはなく、GIF書き出しまで含めてすべてブラウザ内だけで処理されます。
 
 詳細な設計は [`DESIGN.md`](./DESIGN.md) を参照してください。
