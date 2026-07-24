@@ -47,7 +47,7 @@
       window.mxLoadResources = false; // 言語リソースの外部fetchを抑止（完全静的化）
       // viewer.min.js内部の mxClient.link("stylesheet","mxgraph/css/common.css") は
       // STYLE_PATH/mxBasePathを参照せず常にページ相対の固定文字列で<link>を発行するため、
-      // GitHub Pagesのプロジェクトページ配信(/moveing_drawio/配下)は元よりルート配信でも
+      // GitHub Pagesのプロジェクトページ配信(/diagram-runner/配下)は元よりルート配信でも
       // 対応するcommon.cssを同梱していないため404になる（コンソールエラーのみで表示に影響なし。
       // labelはNO_FO=true設定によりforeignObject/HTML要素ではなくSVG<text>で描画するため、
       // このデフォルトCSSが本来当てるHTML要素向けスタイルは元々使っていない）。
@@ -63,7 +63,7 @@
       //       SHAPES_PATH + "/mxAWS4.js" と STENCIL_PATH + "/aws4.xml"
       //     を遅延fetchする（public/vendor/shapes/・public/vendor/stencils/ に同梱）。
       // %BASE_URL%はVite組み込みのHTML置換プレースホルダー（vite.config.tsのbaseに連動、
-      // 末尾スラッシュ込み）。GitHub Pagesのプロジェクトページ配信(/moveing_drawio/配下)でも
+      // 末尾スラッシュ込み）。GitHub Pagesのプロジェクトページ配信(/diagram-runner/配下)でも
       // 正しいパスになるよう、ここでは決め打ちの'/vendor/...'を使わない。
       window.SHAPES_PATH = '%BASE_URL%vendor/shapes';
       window.STENCIL_PATH = '%BASE_URL%vendor/stencils';
@@ -93,7 +93,7 @@
       理由: Viteのdevサーバーは、HTML内でsrc/href属性が「/」始まりのときbaseを自動で前置する
       機能を持つ（下のmoduleスクリプト src="/src/main.ts" がプレースホルダー無しで動いているのは
       このため）。これとプレースホルダー置換（index.html内テキストの展開）を両方素通しさせると、
-      devサーバーでのみ base が二重に付き（例: /moveing_drawio/moveing_drawio/vendor/...）、
+      devサーバーでのみ base が二重に付き（例: /diagram-runner/diagram-runner/vendor/...）、
       vendorスクリプトが404→waitForVendorReadyのタイムアウトで図が描画できなくなる
       （buildの成果物ではプレースホルダー置換のみが効き二重化しないため、本番buildとpreviewでは
       再現しない。vite buildとdevサーバーの副作用差分がdevでのみ露呈するケース）。ルート絶対パス

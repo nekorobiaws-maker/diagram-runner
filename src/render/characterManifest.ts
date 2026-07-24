@@ -80,7 +80,7 @@ export interface CharacterManifestEntry {
 
 /**
  * manifest.json内のsheetは"/characters/xxx.png"のようなサイトルート絶対パスで記述されている。
- * GitHub Pagesのプロジェクトページ配信(/moveing_drawio/配下)では先頭スラッシュのままだと
+ * GitHub Pagesのプロジェクトページ配信(/diagram-runner/配下)では先頭スラッシュのままだと
  * https://<user>.github.io/characters/xxx.png に解決されて404になるため、ここで一括して
  * import.meta.env.BASE_URL（vite.config.tsのbaseに連動、末尾スラッシュ込み）を前置する。
  * loadCharacterImage（sprites.ts）はこの変換後のsheetをそのままimg.srcへ渡すだけの単純な
@@ -91,7 +91,7 @@ function withBaseUrl(path: string): string {
 }
 
 export async function loadCharacterManifest(
-  // GitHub Pagesのプロジェクトページ配信(/moveing_drawio/配下)でも壊れないよう、
+  // GitHub Pagesのプロジェクトページ配信(/diagram-runner/配下)でも壊れないよう、
   // vite.config.tsのbaseに連動するimport.meta.env.BASE_URL（末尾スラッシュ込み）を使う。
   url = `${import.meta.env.BASE_URL}characters/manifest.json`,
 ): Promise<CharacterManifestEntry[]> {

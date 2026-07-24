@@ -4,10 +4,10 @@ import { defineConfig } from 'vite';
 // dev/previewの既定ポートを別番号に固定する（実行時に -- --port N で上書き可能）。
 export default defineConfig({
   // GitHub Pages（プロジェクトページ）配信用のベースパス。
-  // https://yamamoto-7777.github.io/moveing_drawio/ 配下に配信されるため、
+  // https://nekorobiaws-maker.github.io/diagram-runner/ 配下に配信されるため、
   // ルート絶対パス('/vendor/...'等)は %BASE_URL% / import.meta.env.BASE_URL 経由に
   // 統一する必要がある（index.html・src/main.ts・src/render/characterManifest.ts参照）。
-  base: '/moveing_drawio/',
+  base: '/diagram-runner/',
   server: {
     port: 4310,
   },

@@ -107,7 +107,7 @@ const SEED = DEFAULT_SEED;
 
 const EMPTY_TIMELINE: Timeline = { segments: [], totalDuration: 0 };
 
-// GitHub Pagesのプロジェクトページ配信(/moveing_drawio/配下)でも壊れないよう、
+// GitHub Pagesのプロジェクトページ配信(/diagram-runner/配下)でも壊れないよう、
 // vite.config.tsのbaseに連動するimport.meta.env.BASE_URL（末尾スラッシュ込み）を使う。
 const SAMPLE_URL = `${import.meta.env.BASE_URL}sample/aws-waf-alb-ec2-rds.drawio`;
 const SAMPLE_FILE_NAME = 'aws-waf-alb-ec2-rds.drawio';
